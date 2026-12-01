@@ -302,9 +302,10 @@ Stage order for a language model: `refuseModelCallWithoutUsageScopeOrEnvelope` â
 
 `AI.usageLog.enabled` (config `config/app/AI/usageLog.php`, default `false`) makes the module's recorder book every
 priced call and slice of session seconds into `AIUsageLog` (table `AIUsageLogs`, `AIUsageLogsService`) and report it
-to the open envelope (`recordBookedCost`). Switch it on only after the table exists (generate the model with
-`app:generate-doctrine-models-for-entities`, create the table through the schema diff). A row the ledger cannot write
-is logged as an error; the call that caused the cost is never failed by it.
+to the open envelope (`recordBookedCost`). Switch it on only after the table exists (create it through the schema
+diff). The package ships the model `DBAIUsageLogModel` with the plain table name; an application with a table prefix
+or a same-path `AIUsageLog` regenerates it with `app:generate-doctrine-models-for-entities` (its Composer post-update
+scripts do). A row the ledger cannot write is logged as an error; the call that caused the cost is never failed by it.
 
 - Columns: account (billed, else the envelope's, else the signed-in one), feature, usage and envelope scope, source
   (short repo class name), model, prompt, tokens, web searches, session seconds, `costInUSD`, `initiatedBy`.
