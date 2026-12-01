@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.9.2
+
+- Fix: the package ships the Doctrine model of the usage log (`DBAIUsageLogModel`). It was never committed, so an
+  application that installs the package without its post-update scripts (an image built with `--no-scripts`) had no
+  such class, and every caller that reads the model's table name failed with "Class not found". A test checks that
+  every DB repository of the package ships the model it names (`tests/ShippedDoctrineModelsTest.php`).
+
 ## 3.9.1
 
 - Fix: `ArgusAIImageModelTrait` reflects on its own. Its property defaults read the trait's constants through `self::`,
