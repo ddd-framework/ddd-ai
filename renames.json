@@ -1,0 +1,20 @@
+{
+    "$schema": "https://raw.githubusercontent.com/ddd-framework/ddd/main/tools/Renames/renames.schema.json",
+    "format": 1,
+    "package": "mgamadeus/ddd-ai",
+    "renames": [
+        {
+            "version": "4.0.0",
+            "kind": "envVar",
+            "old": "OPENROUTER_KEY",
+            "new": "AI_MODEL_CALLS_OPENROUTER_API_KEY"
+        },
+        {
+            "version": "4.0.0",
+            "kind": "envVar",
+            "old": "OPEN_AI_KEY",
+            "new": "AI_OPENAI_API_KEY",
+            "note": "One name for every direct OpenAI caller of the AI domain."
+        }
+    ]
+}

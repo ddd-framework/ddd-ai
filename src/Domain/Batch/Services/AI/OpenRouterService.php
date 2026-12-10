@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DDD\Domain\Batch\Services\AI;
 
+use DDD\Domain\AI\Entities\ModelCalls\ModelCallSettings;
 use DDD\Infrastructure\Exceptions\ExceptionDetails;
 use DDD\Infrastructure\Exceptions\InternalErrorException;
 use DDD\Infrastructure\Libs\Config;
@@ -15,13 +16,17 @@ use Throwable;
 
 class OpenRouterService extends Service
 {
+    /** @var string The env variable of the OpenRouter API key (secret) */
+    public const string API_KEY_ENV_NAME = ModelCallSettings::DEFAULT_OPENROUTER_API_KEY_ENV_NAME;
+
     protected Client $guzzleClient;
 
     protected string $apiKey;
 
     public function __construct()
     {
-        $this->apiKey = Config::getEnv('OPENROUTER_KEY');
+        // an unset key gives '' (the call then fails with the provider's 401), never a TypeError while the service is built
+        $this->apiKey = (string)Config::getEnv(static::API_KEY_ENV_NAME);
 
         $this->guzzleClient = new Client([
             'base_uri' => 'https://openrouter.ai',

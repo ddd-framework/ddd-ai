@@ -1191,7 +1191,6 @@ trait ArgusAILanguageModelTrait
 
         $return = [
             'body' => [
-                /* 'api_key' => Config::getEnv('API_OPENAI_KEY'), */
                 'model'       => $this->resolveEgressModelId($aiModel),
                 'max_tokens'  => $aiModel->settings->maxOutputTokens,
                 'temperature' => $this->getTemperature(),

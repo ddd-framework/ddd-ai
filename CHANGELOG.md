@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+**BREAKING: major release 4.0.0.** Requires `mgamadeus/ddd` ^4.0 and `mgamadeus/ddd-argus` ^2.0 (their env names and
+settings standard). Old env names are not read beside the new ones: no alias, no fallback. The renames ship in
+`renames.json`.
+
+| Old | New |
+|---|---|
+| `OPENROUTER_KEY` | `AI_MODEL_CALLS_OPENROUTER_API_KEY` (`OpenRouterService`, and the default of `AI.modelCalls.openRouterApiKeyEnvName`) |
+| `OPEN_AI_KEY` | `AI_OPENAI_API_KEY` (`OpenAIService`; one name for every direct OpenAI caller of the AI domain) |
+
+- **Added:** `OpenAIService::API_KEY_ENV_NAME`, `OpenRouterService::API_KEY_ENV_NAME`,
+  `ModelCallSettings::DEFAULT_OPENROUTER_API_KEY_ENV_NAME`.
+- **Changed:** an unset key no longer fails while `OpenAIService` / `OpenRouterService` is built (a `TypeError`); the
+  call is sent without a key and answers the provider's 401.
+- **Host steps:** rename the env variables and their secret-manager entries (`vendor/bin/ddd-renames` finds and
+  rewrites them). A host whose `AI/modelCalls.php` names its own `openRouterApiKeyEnvName` keeps that name; one that
+  names `OPENROUTER_KEY` there renames it too (a config value, so `ddd-renames` lists it as a hit to check). Argus 2.0
+  renames `ARGUS_API_ENDPOINT` to `PLATFORM_ARGUS_API_URL`; the batch auth account is Core's setting
+  `Common.Cli.defaultAccountIdForCliOperations`.
+
 ## 3.9.2
 
 - Fix: the package ships the Doctrine model of the usage log (`DBAIUsageLogModel`). It was never committed, so an

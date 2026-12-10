@@ -15,13 +15,17 @@ use Throwable;
 
 class OpenAIService extends Service
 {
+    /** @var string The env variable of the OpenAI API key (secret), one name for every direct OpenAI caller */
+    public const string API_KEY_ENV_NAME = 'AI_OPENAI_API_KEY';
+
     protected Client $guzzleClient;
 
     protected string $apiKey;
 
     public function __construct()
     {
-        $this->apiKey = Config::getEnv('OPEN_AI_KEY');
+        // an unset key gives '' (the call then fails with the provider's 401), never a TypeError while the service is built
+        $this->apiKey = (string)Config::getEnv(static::API_KEY_ENV_NAME);
 
         // Initialize Guzzle client
         $this->guzzleClient = new Client([

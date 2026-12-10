@@ -37,9 +37,18 @@ Override any prompt by placing a file at the same path in your project's `config
 
 ### Environment Variables
 
-The AI module itself requires no environment variables. The underlying Argus module needs `ARGUS_API_ENDPOINT` configured (see [ddd-argus](https://github.com/ddd-framework/ddd-argus)).
+The underlying Argus module needs its base URL (`Base.Repo.argus.microservices.baseUrl`, else env
+`PLATFORM_ARGUS_API_URL`; see [ddd-argus](https://github.com/ddd-framework/ddd-argus)).
 
-AI batch services require the OpenRouter/OpenAI API keys to be configured in the Argus batch gateway.
+The batch services that call the providers directly read their keys from the environment (secrets):
+
+```env
+AI_OPENAI_API_KEY=sk-...                        # OpenAIService: every direct OpenAI caller of the AI domain
+AI_MODEL_CALLS_OPENROUTER_API_KEY=sk-or-...     # OpenRouterService, and model calls sent to openrouter.ai directly
+```
+
+The model calls name their key variables in the config `AI/modelCalls.php` (`openRouterApiKeyEnvName`, default
+`AI_MODEL_CALLS_OPENROUTER_API_KEY`; `liteLlmApiKeyEnvName`, `openRouterPassthroughApiKeyEnvName`, default none).
 
 ## Service registration
 
@@ -135,11 +144,12 @@ security:
         - { path: ^/api/batch, roles: ROLE_SUPER_ADMIN }
 ```
 
-Argus clients authenticate automatically using the account specified by:
+Argus clients authenticate automatically using the account named by the Core setting
+`Common.Cli.defaultAccountIdForCliOperations`:
 
-```env
-# Must have SUPER_ADMIN role — bearer token is sent with every Argus API call
-CLI_DEFAULT_ACCOUNT_ID_FOR_CLI_OPERATIONS=1
+```php
+// config/app/Common/Cli.php — must have SUPER_ADMIN role; its bearer token is sent with every Argus API call
+return ['defaultAccountIdForCliOperations' => 1];
 ```
 
 See [ddd-argus](https://github.com/ddd-framework/ddd-argus) for the full security configuration example.

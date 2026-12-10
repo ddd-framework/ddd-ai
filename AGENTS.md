@@ -4,7 +4,7 @@ AI model management, prompt system, and Argus AI integration traits for the `mga
 
 **Package:** `mgamadeus/ddd-ai` (v1.0.x)
 **Namespace:** `DDD\`
-**Depends on:** `mgamadeus/ddd` (^2.10), `mgamadeus/ddd-argus` (^1.0), `mgamadeus/ddd-common-money` (^1.0)
+**Depends on:** `mgamadeus/ddd` (^4.0), `mgamadeus/ddd-argus` (^2.0), `mgamadeus/ddd-common-money` (^1.0)
 
 > **This module follows all DDD Core conventions.** For base patterns, see `vendor/mgamadeus/ddd/AGENTS.md` and skills in `vendor/mgamadeus/ddd`. For Argus patterns, see `vendor/mgamadeus/ddd-argus`.
 
@@ -135,11 +135,13 @@ name. Override points: `getAIModelsService()`, `getTiers()`, `getScopes()` (tier
 ## Environment Variables
 
 ```env
-ARGUS_API_ENDPOINT=https://...              # Required by Argus
-CLI_DEFAULT_ACCOUNT_ID_FOR_CLI_OPERATIONS=1 # SUPER_ADMIN for batch auth
-OPEN_AI_KEY=sk-...                          # For OpenAIService (direct)
-OPENROUTER_KEY=sk-or-...                    # For OpenRouterService
+PLATFORM_ARGUS_API_URL=https://...              # Argus base URL when Base.Repo.argus has none
+AI_OPENAI_API_KEY=sk-...                        # OpenAIService: every direct OpenAI caller (OpenAIService::API_KEY_ENV_NAME)
+AI_MODEL_CALLS_OPENROUTER_API_KEY=sk-or-...     # OpenRouterService and direct openrouter.ai model calls
 ```
+
+The batch auth account (SUPER_ADMIN) is the Core setting `Common.Cli.defaultAccountIdForCliOperations`. The model
+calls' key names are settings in `AI/modelCalls.php` (`ModelCallSettings::DEFAULT_OPENROUTER_API_KEY_ENV_NAME`).
 
 ## Contributing: versions and commit messages
 

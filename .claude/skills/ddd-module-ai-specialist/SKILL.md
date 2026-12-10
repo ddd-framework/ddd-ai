@@ -387,8 +387,9 @@ answer, `isOpenAIResponsesAnswer()`; null falls through to the Chat and Gemini r
 - `fallbackAIModelName`: one retry with that model (same vendor) after a 503.
 - Egress keys come from the optional application config `AI/modelCalls.php` (`ModelCallSettings`; defaults in code,
   the module ships no such file): `liteLlmHost`, `liteLlmApiKeyEnvName`, `openRouterApiKeyEnvName`
-  (Bearer towards openrouter.ai), `openRouterPassthroughApiKeyEnvName` (body `api_key` towards a gateway passthrough),
-  `mandatedRefusalPrefix`.
+  (Bearer towards openrouter.ai; default env `AI_MODEL_CALLS_OPENROUTER_API_KEY`,
+  `ModelCallSettings::DEFAULT_OPENROUTER_API_KEY_ENV_NAME`), `openRouterPassthroughApiKeyEnvName` (body `api_key`
+  towards a gateway passthrough), `mandatedRefusalPrefix`.
 - `DEFAULT_ARGUS_TIMEOUT` = 300 s; failed loads are not cached; `getArgusCallKind()` = usage scope.
 - A failed answer never throws: after the load, `getLastLoadFailureReason()` names why (`http 400 from the upstream
   call: …`, a transport rejection, `an answer without text`) and `getArgusSettings()->isLoadedSuccessfully` is false.
@@ -423,6 +424,10 @@ class ArgusImageGenerator extends MyImage
 | `POST /ai/openAi/embeddings` | `OpenAIService` | Direct OpenAI embeddings |
 | `POST /ai/openRouter/chatCompletions` | `OpenRouterService` | Multi-vendor chat |
 | `POST /ai/openRouter/embeddings` | `OpenRouterService` | Multi-vendor embeddings |
+
+Keys (env, secrets): `OpenAIService` reads `AI_OPENAI_API_KEY` (`OpenAIService::API_KEY_ENV_NAME`, one name for every
+direct OpenAI caller of the AI domain), `OpenRouterService` reads `AI_MODEL_CALLS_OPENROUTER_API_KEY`
+(`OpenRouterService::API_KEY_ENV_NAME`). An unset key fails the call with the provider's 401.
 
 ## Vendor Auto-Detection
 

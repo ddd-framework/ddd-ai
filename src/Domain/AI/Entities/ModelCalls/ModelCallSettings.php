@@ -18,7 +18,8 @@ use DDD\Infrastructure\Libs\Config;
  * Keys of `AI/modelCalls.php`:
  *  - `liteLlmHost` — a host fragment identifying a LiteLLM proxy endpoint ('' = no LiteLLM detection);
  *  - `liteLlmApiKeyEnvName` — the env var holding the LiteLLM key, sent as `x-litellm-api-key`;
- *  - `openRouterApiKeyEnvName` — the env var holding the OpenRouter key, sent as `Authorization: Bearer` to openrouter.ai;
+ *  - `openRouterApiKeyEnvName` — the env var holding the OpenRouter key, sent as `Authorization: Bearer` to openrouter.ai
+ *    (default {@see DEFAULT_OPENROUTER_API_KEY_ENV_NAME});
  *  - `openRouterPassthroughApiKeyEnvName` — the env var whose key is sent as body `api_key` to a gateway passthrough
  *    endpoint (an OpenRouter-bound endpoint that is not openrouter.ai itself); '' = send none;
  *  - `mandatedRefusalPrefix` — the fixed refusal sentence the application's system prompts mandate; an answer starting
@@ -28,6 +29,9 @@ class ModelCallSettings extends ValueObject
 {
     /** @var string The config path of the settings */
     public const string CONFIG_PATH = 'AI.modelCalls';
+
+    /** @var string The env var of the OpenRouter key when the config names none (also read by the OpenRouter batch service) */
+    public const string DEFAULT_OPENROUTER_API_KEY_ENV_NAME = 'AI_MODEL_CALLS_OPENROUTER_API_KEY';
 
     /** @var ModelCallSettings|null The settings of this process */
     protected static ?ModelCallSettings $settingsOfThisProcess = null;
@@ -39,7 +43,7 @@ class ModelCallSettings extends ValueObject
     public string $liteLlmApiKeyEnvName = '';
 
     /** @var string Env var with the OpenRouter key for openrouter.ai */
-    public string $openRouterApiKeyEnvName = 'OPENROUTER_KEY';
+    public string $openRouterApiKeyEnvName = self::DEFAULT_OPENROUTER_API_KEY_ENV_NAME;
 
     /** @var string Env var with the key sent as body `api_key` to a gateway passthrough ('' = none) */
     public string $openRouterPassthroughApiKeyEnvName = '';
