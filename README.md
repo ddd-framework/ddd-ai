@@ -37,8 +37,9 @@ Override any prompt by placing a file at the same path in your project's `config
 
 ### Environment Variables
 
-The underlying Argus module needs its base URL (`Base.Repo.argus.microservices.baseUrl`, else env
-`PLATFORM_ARGUS_API_URL`; see [ddd-argus](https://github.com/ddd-framework/ddd-argus)).
+The underlying Argus module needs its base URL: env `PLATFORM_ARGUS_API_URL` (a platform value, set per deployment),
+else the committed `Base.Repo.argus.microservices.baseUrl` as the default (see
+[ddd-argus](https://github.com/ddd-framework/ddd-argus)).
 
 The batch services that call the providers directly read their keys from the environment (secrets):
 

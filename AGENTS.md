@@ -2,7 +2,7 @@
 
 AI model management, prompt system, and Argus AI integration traits for the `mgamadeus/ddd` framework.
 
-**Package:** `mgamadeus/ddd-ai` (v1.0.x)
+**Package:** `mgamadeus/ddd-ai` (v4.0.x)
 **Namespace:** `DDD\`
 **Depends on:** `mgamadeus/ddd` (^4.0), `mgamadeus/ddd-argus` (^2.0), `mgamadeus/ddd-common-money` (^1.0)
 
@@ -135,7 +135,7 @@ name. Override points: `getAIModelsService()`, `getTiers()`, `getScopes()` (tier
 ## Environment Variables
 
 ```env
-PLATFORM_ARGUS_API_URL=https://...              # Argus base URL when Base.Repo.argus has none
+PLATFORM_ARGUS_API_URL=https://...              # Argus base URL; wins over Base.Repo.argus.microservices.baseUrl
 AI_OPENAI_API_KEY=sk-...                        # OpenAIService: every direct OpenAI caller (OpenAIService::API_KEY_ENV_NAME)
 AI_MODEL_CALLS_OPENROUTER_API_KEY=sk-or-...     # OpenRouterService and direct openrouter.ai model calls
 ```
