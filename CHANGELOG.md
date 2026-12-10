@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.0.0
 
 **BREAKING: major release 4.0.0.** Requires `mgamadeus/ddd` ^4.0 and `mgamadeus/ddd-argus` ^2.0 (their env names and
 settings standard). Old env names are not read beside the new ones: no alias, no fallback. The renames ship in
