@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.2.0
 
 - **feat: price per quality of an image model offer** (`AIImageModelOffer::findPricesPerQuality()`, an
   `AIImageQualityPrices` set in the order of the model's qualities, each the estimate of one 1024 × 1024 image), so a
