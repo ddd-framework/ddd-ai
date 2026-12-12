@@ -403,7 +403,8 @@ the background). Only providers whose key is set are offered (`AI.imageGeneratio
 `OpenAIImageGenerationProviderAdapter` and `AI_OPENAI_API_KEY`); a request is checked against the model's catalog
 `imageCapabilities` and passes the gates and the budget before anything is paid; the cost is booked from the
 provider's tokens under the usage scope `AI.ImageGeneration`. `app:ai:image-generation:providers` lists what a
-deployment offers. Settings, the call's steps, the catalog keys, adding a provider and what is not supported yet:
+deployment offers. The price of one image per quality before a pick: `AIImageModelOffer::findPricesPerQuality()`;
+the cost of one image of a call: `AIImageGenerationResult::getCostsPerImage()`. Settings, the call's steps, the catalog keys, adding a provider and what is not supported yet:
 [references/image-generation.md](references/image-generation.md).
 
 **Through an Argus endpoint:** `ArgusAIImageModelTrait` (extends language trait):
