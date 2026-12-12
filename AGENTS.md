@@ -31,6 +31,8 @@ src/
 |   |   +-- Traits/ArgusAILanguageModelTrait.php       [LLM integration trait]
 |   |   +-- Traits/ArgusAIImageModelTrait.php          [Image generation trait]
 |   +-- Services/AIModelsService.php, AIPromptsService.php
+|   +-- Services/ImageGeneration/                    [AIImageGenerationService, provider adapters (OpenAI)]
+|   +-- Entities/ImageGeneration/                    [request, result, inputs, model offers]
 |   +-- Exceptions/AiBudgetExceededException.php
 +-- Domain/Batch/Services/AI/
 |   +-- OpenAIService.php                              [Direct OpenAI HTTP client]
@@ -97,6 +99,15 @@ $costs = $model->getEstimatedCostsForTokens(1000, 500);              // MoneyAmo
 
 Tiered pricing supported (e.g., Gemini: different rates above 200K tokens).
 
+### Image generation
+
+`AIImageGenerationService` makes, edits, enhances and cuts out images through the CONFIGURED providers of
+`AI.imageGeneration` (`config/app/AI/imageGeneration.php`, read per key): a provider whose key variable is unset or an
+unresolved `op://` reference is not offered. Capability check against the catalog's `imageCapabilities`, gates and
+budget before the call, cost from the provider's tokens (usage scope `AI.ImageGeneration`). Skill reference:
+`.claude/skills/ddd-module-ai-specialist/references/image-generation.md`. Not yet supported: an exact background
+removal or upscaler (a fal.ai adapter), Google image models.
+
 ## Batch Endpoints
 
 `BatchAIController` at `/api/batch/ai/`:
@@ -113,12 +124,13 @@ Secured with `ROLE_SUPER_ADMIN`.
 ## Console Commands
 
 The commands live in `DDD\Symfony\Commands\AI\` and are registered without configuration (the module's classes are
-autoconfigured services; `#[AsCommand]` tags them). Both read the model catalog only; neither touches a database.
+autoconfigured services; `#[AsCommand]` tags them). They read the model catalog and the configuration only; none touches a database.
 
 | Command | Purpose |
 |---------|---------|
 | `app:ai-model:tier-picks [--vendor=GOOGLE]` | The AIModelsService pick per tier, per scope (a pinned scope default is named as such) and the Pareto frontier. Run it before and after a catalog change and compare. |
 | `app:ai-models:provider-endpoints <catalog name\|author/model> [--tools-only] [--min-uptime=99] [--json]` | The OpenRouter providers serving a model (tool support, uptime, price, quantization), cheapest first, from OpenRouter's public endpoints API. |
+| `app:ai:image-generation:providers` | The image providers of `AI.imageGeneration`: each adapter, whether its key is set (never the value), its models, and the models offered (the default marked). Exit 1 when none is offered. Reads configuration and environment only. |
 
 `ModelTierOptionTrait` gives a command that runs a language model `--model`, `--tier` and `--vendor`:
 `addModelTierOptions()` in `configure()` (it keeps a `--model` the command declared before), then
@@ -136,7 +148,7 @@ name. Override points: `getAIModelsService()`, `getTiers()`, `getScopes()` (tier
 
 ```env
 PLATFORM_ARGUS_API_URL=https://...              # Argus base URL; wins over Base.Repo.argus.microservices.baseUrl
-AI_OPENAI_API_KEY=sk-...                        # OpenAIService: every direct OpenAI caller (OpenAIService::API_KEY_ENV_NAME)
+AI_OPENAI_API_KEY=sk-...                        # OpenAIService and the OpenAI image provider: every direct OpenAI caller (OpenAIService::API_KEY_ENV_NAME)
 AI_MODEL_CALLS_OPENROUTER_API_KEY=sk-or-...     # OpenRouterService and direct openrouter.ai model calls
 ```
 

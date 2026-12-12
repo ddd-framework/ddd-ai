@@ -1,5 +1,42 @@
 # Changelog
 
+## Unreleased
+
+- **feat: image generation with configured providers** (`AIImageGenerationService`, settings `AI.imageGeneration` in
+  `config/app/AI/imageGeneration.php`, read per key with `Config::getSetting()`). A provider registry like the agent's
+  voice: `provider.default` plus `provider.adapters` (name → class of `AIImageGenerationProviderAdapter`), each provider
+  with its `apiKeyEnvironmentVariable`, `models`, host, timeout. Only CONFIGURED providers are offered (key set and not
+  an unresolved `op://` reference); the default is the first configured one. Operations (`AIImageOperation`):
+  text-to-image (also guided by reference images), edit (several inputs, optional mask), enhance, background removal.
+  A request is checked against the chosen model's catalog capabilities before anything is paid; a missing capability
+  is refused naming an offered model that has it. Gates (`refuseModelCallForIneligibleBilledScope`, the image budget
+  with an estimate) and the usage recorder run like for a language model (usage scope `AI.ImageGeneration`); the
+  booked cost comes from the provider's tokens, else the estimate. Offers are `AIImageModelOffer` / `AIImageModelOffers`
+  (value object, object set); sizes are `AIImageSize` (`AIImageSizePreset` extends it).
+- **feat: OpenAI Images API adapter** (`OpenAIImageGenerationProviderAdapter`, provider `openAi`, key
+  `AI_OPENAI_API_KEY`, the existing OpenAI key of the AI domain): `/v1/images/generations` and `/v1/images/edits`
+  (multipart `image[]`, mask), size, quality, n 1–4, transparent background (PNG/WebP), output format, moderation,
+  `safety_identifier`. Every returned image is probed by Core's `RasterImageDecoder::probe()` (type from the magic
+  bytes, size from the header; anything else is dropped), its bytes kept as sent (C2PA intact). Refusals become
+  `AIImageGenerationProviderException` (status, code, content-policy flag; no URL or key in the text). Enhance and
+  background removal are REDRAWS on this provider (no upscaler, no segmentation model).
+- **feat: catalog rows `OPENAI.GPT_IMAGE_2_6_SUNBURST` (default), `OPENAI.GPT_IMAGE_2_6_FLARE`, `OPENAI.GPT_IMAGE_2`**
+  (constants on `AIModel`) with token prices, prices per quality and `imageCapabilities` (`AIImageModelCapabilities`).
+  GPT Image 2 carries prices only (retiring 2027-02-10, not offered).
+- **fix: the image cost estimate scales by the pixel area relative to 1024 × 1024**
+  (`AIImageModelSetting::getEstimatedCostsForImages(n, w, h, quality, inputImageCount)`); it multiplied the price by
+  the raw megabytes before (1024 × 768 cost 2.25 images). New: prices per quality, token prices, price per input
+  image, `getCostsForTokens()`. `ArgusAIImageModelTrait` callers get the corrected estimate.
+- **feat: `app:ai:image-generation:providers`** lists the image providers (configured or not, never a key value) and
+  the models offered; exit 1 when none is offered.
+- Not yet supported: an exact background removal or a pixel-faithful upscaler (a fal.ai adapter; the adapter
+  interface has `removeBackgroundExactly()` and `upscaleImage()`, called only for catalog rows that declare
+  `backgroundRemoval: exact` / `upscale`), Google image models.
+- Host steps: none required. The OpenAI provider is offered as soon as `AI_OPENAI_API_KEY` is in the environment of
+  the app and the workers; check with `app:ai:image-generation:providers`. To switch it off set
+  `'enabled' => false` in the application's `config/app/AI/imageGeneration.php`; to offer fewer models set
+  `provider.openAi.models` there.
+
 ## 4.0.0
 
 **BREAKING: major release 4.0.0.** Requires `mgamadeus/ddd` ^4.0 and `mgamadeus/ddd-argus` ^2.0 (their env names and

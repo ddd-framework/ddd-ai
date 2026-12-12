@@ -9,6 +9,8 @@ use DDD\Domain\AI\Entities\Models\AIModels;
 use DDD\Domain\AI\Entities\Models\Benchmarks\AIModelBenchmark;
 use DDD\Domain\AI\Entities\Models\Benchmarks\AIModelBenchmarks;
 use DDD\Domain\AI\Entities\Models\Settings\AIImageModelSetting;
+use DDD\Domain\AI\Entities\Models\Settings\Images\AIImageModelCapabilities;
+use DDD\Domain\AI\Entities\Models\Settings\Images\AIImageQualityPrices;
 use DDD\Domain\AI\Entities\Models\Settings\AILanguageModelSetting;
 use DDD\Domain\AI\Entities\Models\Settings\AIModelAgenticUseCaseConfig;
 use DDD\Domain\AI\Entities\Models\Settings\AIModelPreviousReasoningCarryOver;
@@ -289,6 +291,23 @@ class AIModelsService extends Service
                 }
             }
 
+            if (isset($settings['costsPerImageByQualityInUSD']) && is_array($settings['costsPerImageByQualityInUSD'])) {
+                $aiModelSetting->costsPerImageByQuality = AIImageQualityPrices::fromQualityMap($settings['costsPerImageByQualityInUSD']);
+            }
+            foreach ([
+                'costsPerMillionTextInputTokensInUSD' => 'costsPerMillionTextInputTokens',
+                'costsPerMillionImageInputTokensInUSD' => 'costsPerMillionImageInputTokens',
+                'costsPerMillionImageOutputTokensInUSD' => 'costsPerMillionImageOutputTokens',
+                'costsPerInputImageInUSD' => 'costsPerInputImage',
+            ] as $catalogKey => $settingPropertyName) {
+                if (isset($settings[$catalogKey]) && is_numeric($settings[$catalogKey])) {
+                    $aiModelSetting->{$settingPropertyName} = new MoneyAmount((float)$settings[$catalogKey], 'USD');
+                }
+            }
+            if (isset($settings['imageCapabilities']) && is_array($settings['imageCapabilities'])) {
+                $aiModelSetting->imageCapabilities = AIImageModelCapabilities::fromArray($settings['imageCapabilities']);
+            }
+
             if (isset($settings['costsPerSessionSecondInUSD'])) {
                 $aiModelSetting->costsPerSessionSecond = new MoneyAmount(
                     (float)$settings['costsPerSessionSecondInUSD'], 'USD'
@@ -303,6 +322,23 @@ class AIModelsService extends Service
                 $aiModelSetting->costsPerImageInUSD = new MoneyAmount(
                     (float)$settings['costsPerImageInUSD'], 'USD'
                 );
+            }
+
+            if (isset($settings['costsPerImageByQualityInUSD']) && is_array($settings['costsPerImageByQualityInUSD'])) {
+                $aiModelSetting->costsPerImageByQuality = AIImageQualityPrices::fromQualityMap($settings['costsPerImageByQualityInUSD']);
+            }
+            foreach ([
+                'costsPerMillionTextInputTokensInUSD' => 'costsPerMillionTextInputTokens',
+                'costsPerMillionImageInputTokensInUSD' => 'costsPerMillionImageInputTokens',
+                'costsPerMillionImageOutputTokensInUSD' => 'costsPerMillionImageOutputTokens',
+                'costsPerInputImageInUSD' => 'costsPerInputImage',
+            ] as $catalogKey => $settingPropertyName) {
+                if (isset($settings[$catalogKey]) && is_numeric($settings[$catalogKey])) {
+                    $aiModelSetting->{$settingPropertyName} = new MoneyAmount((float)$settings[$catalogKey], 'USD');
+                }
+            }
+            if (isset($settings['imageCapabilities']) && is_array($settings['imageCapabilities'])) {
+                $aiModelSetting->imageCapabilities = AIImageModelCapabilities::fromArray($settings['imageCapabilities']);
             }
 
             if (isset($settings['costsPerSessionSecondInUSD'])) {

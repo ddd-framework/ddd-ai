@@ -48,6 +48,20 @@ AI_OPENAI_API_KEY=sk-...                        # OpenAIService: every direct Op
 AI_MODEL_CALLS_OPENROUTER_API_KEY=sk-or-...     # OpenRouterService, and model calls sent to openrouter.ai directly
 ```
 
+The OpenAI image provider of the image generation reads the same `AI_OPENAI_API_KEY` (the variable is named by the
+setting `AI.imageGeneration.provider.openAi.apiKeyEnvironmentVariable`).
+
+### Image generation
+
+`AIImageGenerationService` generates images (also from reference pictures), edits them (optional mask), enhances them
+and cuts out a subject, through the providers configured in `config/app/AI/imageGeneration.php` (read per key: an
+application's file at that path sets only the keys it changes). A provider is offered only while its key variable is
+set and resolved; OpenAI (`OpenAIImageGenerationProviderAdapter`, GPT Image 2.6 Sunburst and Flare) ships. A request is
+checked against the model's catalog capabilities and passes the budget gate before anything is paid; the cost is booked
+from the provider's tokens under the usage scope `AI.ImageGeneration`. `php bin/console app:ai:image-generation:providers`
+lists what a deployment offers. Not yet supported: an exact background removal or upscaler (a fal.ai adapter; the
+adapter interface has `removeBackgroundExactly()` and `upscaleImage()`), Google image models.
+
 The model calls name their key variables in the config `AI/modelCalls.php` (`openRouterApiKeyEnvName`, default
 `AI_MODEL_CALLS_OPENROUTER_API_KEY`; `liteLlmApiKeyEnvName`, `openRouterPassthroughApiKeyEnvName`, default none).
 

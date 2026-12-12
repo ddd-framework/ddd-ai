@@ -1,6 +1,6 @@
 ---
 name: ddd-module-ai-specialist
-description: "Work with AI models, prompts, cost tracking and Argus AI integration in the ddd-ai module: the model catalog (config/app/AI/models.php: vendor, openRouterExternalId, prices, speed and benchmarks, agentEligible/agentTier, supportsFastMode), AIModelsService lookup and scope-based selection, AIPrompt templates with project overrides, cost estimation, the gate and usage-recorder services (budget, cost ledger via same-name App subclasses), request shapes (Responses API, reasoning effort, provider routing, fast tier, 503 fallback, egress keys from AI/modelCalls.php), images, embeddings, batch endpoints, decision models, usage envelopes (AIUsageEnvelopesService, budget bypass, booked costs), compaction threshold per model, commands tier-picks and provider-endpoints. Use when adding LLM, image or embedding capabilities to entities, enforcing an AI budget or recording AI costs, grouping AI calls of a request or job, adding or repricing a model, choosing a model for a scope, managing prompts, or estimating AI costs."
+description: "AI models, prompts, costs and Argus AI integration of ddd-ai: the model catalog (config/app/AI/models.php: vendor, openRouterExternalId, prices, speed and benchmarks, agentEligible/agentTier, supportsFastMode), AIModelsService lookup and scope-based selection, AIPrompt templates with project overrides, cost estimation, gate and usage-recorder services (budget, cost ledger via App subclasses), request shapes (Responses API, reasoning effort, provider routing, fast tier, 503 fallback, egress keys), image generation over configured providers (AIImageGenerationService), embeddings, batch endpoints, decision models, usage envelopes (AIUsageEnvelopesService, budget bypass), compaction threshold, commands tier-picks and provider-endpoints. Use when adding LLM, image or embedding capabilities, generating or editing images, enforcing an AI budget or recording AI costs, grouping AI calls of a request or job, adding or repricing a model, choosing a model for a scope, managing prompts, or estimating AI costs."
 metadata:
   author: mgamadeus
   version: "4.0.0"
@@ -397,7 +397,16 @@ answer, `isOpenAIResponsesAnswer()`; null falls through to the Chat and Gemini r
 
 ## Image Generation
 
-Use `ArgusAIImageModelTrait` (extends language trait):
+**Over configured providers (4.1):** `AIImageGenerationService::runImageCall()` with an `AIImageGenerationRequest`
+(operations of `AIImageOperation`: generate, also from reference pictures; edit with an optional mask; enhance; remove
+the background). Only providers whose key is set are offered (`AI.imageGeneration`, OpenAI by default through
+`OpenAIImageGenerationProviderAdapter` and `AI_OPENAI_API_KEY`); a request is checked against the model's catalog
+`imageCapabilities` and passes the gates and the budget before anything is paid; the cost is booked from the
+provider's tokens under the usage scope `AI.ImageGeneration`. `app:ai:image-generation:providers` lists what a
+deployment offers. Settings, the call's steps, the catalog keys, adding a provider and what is not supported yet:
+[references/image-generation.md](references/image-generation.md).
+
+**Through an Argus endpoint:** `ArgusAIImageModelTrait` (extends language trait):
 
 ```php
 #[ArgusLoad(loadEndpoint: 'POST:/ai/falai/imageGeneration')]

@@ -386,6 +386,15 @@ class AIModel extends Entity
     /** @var string OpenAI GPT Image 1 Image Model */
     public const string MODEL_OPENAI_GPT_IMAGE_1 = 'OPENAI.GPT_IMAGE_1';
 
+    /** @var string OpenAI GPT Image 2 (Images API; retiring at OpenAI on 2027-02-10, kept for its stored rows) */
+    public const string MODEL_OPENAI_GPT_IMAGE_2 = 'OPENAI.GPT_IMAGE_2';
+
+    /** @var string OpenAI GPT Image 2.6 Sunburst: high-fidelity generation and editing (Images API) */
+    public const string MODEL_OPENAI_GPT_IMAGE_2_6_SUNBURST = 'OPENAI.GPT_IMAGE_2_6_SUNBURST';
+
+    /** @var string OpenAI GPT Image 2.6 Flare: the low-latency sibling of Sunburst, same price per token (Images API) */
+    public const string MODEL_OPENAI_GPT_IMAGE_2_6_FLARE = 'OPENAI.GPT_IMAGE_2_6_FLARE';
+
     /** @var string Google Gemini 2.5 Flash Image Preview Model */
     public const string MODEL_GOOGLE_GEMINI_2_5_FLASH_IMAGE_PREVIEW = 'GOOGLE.GEMINI_2_5_FLASH_IMAGE_PREVIEW';
 
