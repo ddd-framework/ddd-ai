@@ -72,7 +72,8 @@ A provider that refuses or fails throws `AIImageGenerationProviderException` (`p
   `sourceReference` (`drive/812`) for the result's description.
 - `AIImageGenerationResult`: `images` (`AIGeneratedImages` of `AIGeneratedImage`: bytes as the provider sent them, a
   C2PA manifest intact, `getFileExtension()`), `aiModel`, `providerName`, `size`, `quality`, `usage`, `costs`,
-  `isCostEstimated`, the provider's tokens, `isRerender`.
+  `isCostEstimated`, the provider's tokens, `isRerender`. `AIImageGenerationResult::getCostsPerImage()` divides the
+  booked cost by the images delivered (the figure a tool shows per image).
 - `AIImageModelOffer` / `AIImageModelOffers` (value object and object set, built per request by `findModelOffers()`):
   the catalog model, the provider's name, `isDefault`; `getCapabilities()`, `findByModelName()`, `getModelNames()`.
 
@@ -92,6 +93,10 @@ The request, result and input carriers hold raw binary and are never serialized:
 `getEstimatedCostsForImages($count, $width, $height, $quality, $inputImageCount)` scales the price of the quality
 (`AIImageModelSetting::findEstimatedCostsPerImageInUSD()`: an unknown quality takes the highest) by the area relative to 1024 × 1024, never
 below one image. Before 4.1 it multiplied by the raw megabytes (1024 × 768 cost 2.25 images).
+
+The price list a caller shows BEFORE it picks a quality: `AIImageModelOffer::findPricesPerQuality()` (an
+`AIImageQualityPrices` set, one `AIImageQualityPrice` per quality of the model's capabilities, in their order, each the
+estimate of one 1024 × 1024 image; a quality without its own price gets the budget gate's figure, the highest price).
 
 `AIImageModelCapabilities`: `textToImage`, `edit`, `mask`, `transparentBackground`, `backgroundRemoval`
 (`BACKGROUND_REMOVAL_EXACT` | `BACKGROUND_REMOVAL_RERENDER` | null), `upscale`, `maxImagesPerCall`,

@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace DDD\Tests\AI\Domain\AI\Services\ImageGeneration;
 
+use DDD\Domain\AI\Entities\ImageGeneration\AIGeneratedImage;
+use DDD\Domain\AI\Entities\ImageGeneration\AIImageGenerationResult;
+use DDD\Domain\AI\Entities\ImageGeneration\AIImageModelOffer;
 use DDD\Domain\AI\Entities\Models\AIModel;
 use DDD\Domain\AI\Entities\Models\Settings\AIImageModelSetting;
 use DDD\Domain\AI\Entities\Models\Settings\Images\AIImageModelCapabilities;
 use DDD\Domain\AI\Services\AIModelsService;
+use DDD\Domain\Common\Entities\Money\MoneyAmount;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -88,5 +92,39 @@ class ImageModelCatalogAndCostsTest extends TestCase
         // an enhancement of a 3:2 picture at 2048 on the long edge
         $this->assertSame('2048x1360', $capabilities->findLargestSizeOfAspectRatio(1536, 1024, 2048)?->toSizeString());
         $this->assertSame('1024x1536', $capabilities->findLargestSizeOfAspectRatio(1024, 1536, 1536)?->toSizeString());
+    }
+
+    public function testTheOfferNamesThePricePerQualityInTheOrderOfTheQualities(): void
+    {
+        $aiImageModelOffer = AIImageModelOffer::of($this->hydrateCatalogModel(AIModel::MODEL_OPENAI_GPT_IMAGE_2_6_SUNBURST), 'openAi');
+        $aiImageQualityPrices = $aiImageModelOffer->findPricesPerQuality();
+        $qualities = [];
+        foreach ($aiImageQualityPrices->getElements() as $aiImageQualityPrice) {
+            $qualities[$aiImageQualityPrice->quality] = $aiImageQualityPrice->costsPerImageInUSD;
+        }
+        $this->assertSame(['low' => 0.03, 'medium' => 0.05, 'high' => 0.1, 'auto' => 0.1], $qualities);
+    }
+
+    public function testAFlatPricedModelHasOnePriceUnderItsDefaultQuality(): void
+    {
+        $aiModel = $this->hydrateCatalogModel(AIModel::MODEL_OPENAI_GPT_IMAGE_2);
+        // no capabilities: no quality list, the flat estimate falls back to the highest quality price
+        $aiImageQualityPrices = AIImageModelOffer::of($aiModel, 'openAi')->findPricesPerQuality();
+        $this->assertSame(1, $aiImageQualityPrices->count());
+        $this->assertSame(0.211, $aiImageQualityPrices->first()->costsPerImageInUSD);
+    }
+
+    public function testTheCostPerImageDividesTheCallsCostByTheImagesDelivered(): void
+    {
+        $aiImageGenerationResult = new AIImageGenerationResult();
+        $this->assertNull($aiImageGenerationResult->getCostsPerImage());
+        $aiImageGenerationResult->costs = new MoneyAmount(0.12, 'USD');
+        $this->assertNull($aiImageGenerationResult->getCostsPerImage());
+        foreach ([1, 2, 3] as $position) {
+            $aiGeneratedImage = new AIGeneratedImage();
+            $aiGeneratedImage->bytes = 'image ' . $position;
+            $aiImageGenerationResult->images->add($aiGeneratedImage);
+        }
+        $this->assertEqualsWithDelta(0.04, $aiImageGenerationResult->getCostsPerImage()->amount, 0.0000001);
     }
 }

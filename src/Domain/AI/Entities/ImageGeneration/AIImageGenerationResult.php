@@ -61,4 +61,17 @@ class AIImageGenerationResult
     {
         $this->images = new AIGeneratedImages();
     }
+
+    /**
+     * The cost of ONE image of the call: the booked cost divided by the images delivered (the provider names its tokens
+     * per call, not per image); null when the cost is unknown or no image came back
+     */
+    public function getCostsPerImage(): ?MoneyAmount
+    {
+        $imageCount = $this->images->count();
+        if ($this->costs === null || $imageCount === 0) {
+            return null;
+        }
+        return new MoneyAmount((float)$this->costs->amount / $imageCount, $this->costs->currency ?? 'USD');
+    }
 }

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **feat: price per quality of an image model offer** (`AIImageModelOffer::findPricesPerQuality()`, an
+  `AIImageQualityPrices` set in the order of the model's qualities, each the estimate of one 1024 × 1024 image), so a
+  model list can name every quality's price instead of the default quality's only.
+- **feat: cost per image of an image call** (`AIImageGenerationResult::getCostsPerImage()`: the booked cost divided by
+  the images delivered).
+  Host steps: none.
+
 ## 4.1.0
 
 - **feat: image generation with configured providers** (`AIImageGenerationService`, settings `AI.imageGeneration` in

@@ -7,6 +7,8 @@ namespace DDD\Domain\AI\Entities\ImageGeneration;
 use DDD\Domain\AI\Entities\Models\AIModel;
 use DDD\Domain\AI\Entities\Models\Settings\AIImageModelSetting;
 use DDD\Domain\AI\Entities\Models\Settings\Images\AIImageModelCapabilities;
+use DDD\Domain\AI\Entities\Models\Settings\Images\AIImageQualityPrice;
+use DDD\Domain\AI\Entities\Models\Settings\Images\AIImageQualityPrices;
 use DDD\Domain\Base\Entities\ValueObject;
 
 /**
@@ -44,6 +46,31 @@ class AIImageModelOffer extends ValueObject
     {
         $settings = $this->aiModel->settings ?? null;
         return $settings instanceof AIImageModelSetting ? $settings : null;
+    }
+
+    /**
+     * The estimated price of one 1024 × 1024 image per quality the model offers, in the order of its capabilities'
+     * qualities (a quality without its own price is estimated like the budget gate does: the highest price, else the flat
+     * price); a model without qualities gets one entry under its default quality (or `standard`). Empty when the model
+     * carries no price. The figure a caller shows before it picks a quality (`listImageModels`).
+     */
+    public function findPricesPerQuality(): AIImageQualityPrices
+    {
+        $aiImageQualityPrices = new AIImageQualityPrices();
+        $aiImageModelSetting = $this->getImageModelSetting();
+        if ($aiImageModelSetting === null) {
+            return $aiImageQualityPrices;
+        }
+        $capabilities = $this->getCapabilities();
+        $qualities = $capabilities->qualities !== [] ? $capabilities->qualities : [$capabilities->defaultQuality ?? 'standard'];
+        foreach ($qualities as $quality) {
+            $costsPerImageInUSD = $aiImageModelSetting->findEstimatedCostsPerImageInUSD($capabilities->qualities !== [] ? $quality : null);
+            if ($costsPerImageInUSD !== null) {
+                $aiImageQualityPrice = new AIImageQualityPrice((string)$quality, $costsPerImageInUSD);
+                $aiImageQualityPrices->add($aiImageQualityPrice);
+            }
+        }
+        return $aiImageQualityPrices;
     }
 
     public function uniqueKey(): string
