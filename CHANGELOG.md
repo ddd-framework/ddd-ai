@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.1.0
 
 - **feat: image generation with configured providers** (`AIImageGenerationService`, settings `AI.imageGeneration` in
   `config/app/AI/imageGeneration.php`, read per key with `Config::getSetting()`). A provider registry like the agent's
