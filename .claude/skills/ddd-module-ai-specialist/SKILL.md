@@ -3,7 +3,7 @@ name: ddd-module-ai-specialist
 description: "AI models, prompts, costs, Argus AI of ddd-ai: the catalog (config/app/AI/models.php: vendor, openRouterExternalId, prices, speed, benchmarks, agentEligible/agentTier, supportsFastMode), AIModelsService lookup, scope selection, AIPrompt templates, project overrides, cost estimates, gate and usage-recorder services (budget, cost ledger via App subclasses), request shapes (Responses API, reasoning effort, provider routing, fast tier, 503 fallback, egress), image generation over configured providers, many at once (AIImageGenerationService), embeddings, passage rerank (AIPassageRerankService), batch endpoints, decision models, usage envelopes (AIUsageEnvelopesService, budget bypass), compaction threshold, tier-picks/provider-endpoints CLI. Use when adding LLM, image or embedding features, generating/editing images, enforcing an AI budget, recording AI costs, grouping AI calls of a request/job, reranking search hits, adding or repricing a model, choosing a model for a scope, managing prompts or estimating costs."
 metadata:
   author: mgamadeus
-  version: "4.3.0"
+  version: "4.4.0"
   module: mgamadeus/ddd-ai
 ---
 
