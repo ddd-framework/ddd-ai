@@ -1,6 +1,6 @@
 ---
 name: ddd-module-ai-specialist
-description: "AI models, prompts, costs, Argus AI of ddd-ai: the catalog (config/app/AI/models.php: vendor, openRouterExternalId, prices, speed, benchmarks, agentEligible/agentTier, supportsFastMode), AIModelsService lookup, scope selection, AIPrompt templates, project overrides, cost estimates, gate and usage-recorder services (budget, cost ledger via App subclasses), request shapes (Responses API, reasoning effort, provider routing, fast tier, 503 fallback, egress), image generation over configured providers, many at once (AIImageGenerationService), embeddings, passage rerank (AIPassageRerankService), image captions by the host's vision model (AIImageCaptionService, AI.vision.defaultModel), batch endpoints, decision models, usage envelopes (AIUsageEnvelopesService, budget bypass), compaction threshold, tier-picks/provider-endpoints CLI. Use when adding LLM, image or embedding features, generating/editing images, enforcing an AI budget, recording AI costs, grouping AI calls of a request/job, reranking search hits, captioning pictures with a vision model, adding or repricing a model, choosing a model for a scope, managing prompts or estimating costs."
+description: "AI models, prompts, costs, Argus AI of ddd-ai: the catalog (config/app/AI/models.php: openRouterExternalId, prices, speed, benchmarks, agentEligible/agentTier, supportsFastMode), AIModelsService lookup, scope selection, AIPrompt templates, project overrides, cost estimates, gate and usage-recorder services (budget, ledger), request shapes (Responses API, reasoning effort, provider routing, fast tier, 503 fallback, egress), image generation (AIImageGenerationService), embeddings, passage rerank (AIPassageRerankService), picture captions by the host vision model (AIImageCaptionService, AI.vision.defaultModel), batch endpoints, decision models, usage envelopes, compaction threshold, tier-picks CLI. Use when adding LLM, image or embedding features, generating/editing images, enforcing an AI budget, recording AI costs, grouping AI calls of a job, reranking search hits, captioning pictures or choosing a vision model, adding or repricing a model, picking a model per scope, managing prompts, estimating costs."
 metadata:
   author: mgamadeus
   version: "4.4.0"
@@ -431,6 +431,11 @@ foreach ($rankedIndices as $passageIndex) { /* $candidates[$passageIndex] … */
 `DDD\Domain\AI\Services\ImageCaptions\AIImageCaptionService` captions one picture with the host's vision model: a
 caption in the asked language, English keywords, the visible text and whether the picture holds text
 (`DDD\Domain\AI\Entities\ImageCaptions\AIImageCaption`). A drive host uses it for pictures without description.
+
+> **Pictures go to the configured vision provider.** Once a host names a vision model (`AI.vision.defaultModel` or
+> `AI.imageCaption.model`), the caller's picture bytes go to that model's provider; ddd-clouddrive then captions every
+> picture without a description by default (its TILE, about 960 px). Off: `AI.imageCaption.enabled` false here, or the
+> drive's switches (`CloudDrive.settings.captions.enabled`, per tenant `contentIndex.captions.enabled`).
 
 ```php
 /** @var AIImageCaptionService $aiImageCaptionService */

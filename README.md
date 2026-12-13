@@ -74,6 +74,21 @@ indices of the passages relevant to a search query, best-first (at most 40 passa
 for 600 s, input order kept when the call fails) through the Argus op `ArgusPassageRerank` (prompt `AI.Search.Rerank`,
 usage scope `AI.SEARCH.RERANK.RELEVANCE`). Details: skill `ddd-module-ai-specialist` › "Passage rerank".
 
+### Image captions (vision)
+
+> **Pictures go to your vision provider.** Once a host names a vision model, every caller of the caption service (a
+> drive host with `mgamadeus/ddd-clouddrive`: every picture without a description, by default) sends picture bytes to
+> that model's provider. Choose the model with that in mind; `AI.imageCaption.enabled: false` stops it.
+
+`AIImageCaptionService::generateImageCaption($imageBytes, $languageCode, $inputKind)` returns an `AIImageCaption`
+(caption in the asked language, English keywords, visible text, `containsText`, tokens and cost) through the Argus op
+`ArgusImageCaption` (prompt `AI.Images.Caption`, usage scope `AI.IMAGE.CAPTION.TILE` / `AI.IMAGE.CAPTION.PREVIEW`).
+The package fixes no model: the caller's, else `AI.imageCaption.model`, else the host's general vision model
+`AI.vision.defaultModel` (`config/app/AI/vision.php`, null by default); none = no caption, the result names the
+setting. The bytes' type is measured (JPEG, PNG, GIF, WebP), larger than `AI.imageCaption.maxImageBytes` (8 MB) is
+refused, the model's answer is cleaned and capped; the call never throws. Details: skill `ddd-module-ai-specialist` ›
+"Image captions (vision)".
+
 ## Service registration
 
 Add to your project's `services.yaml`:

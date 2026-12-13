@@ -34,6 +34,9 @@ src/
 |   +-- Services/ImageGeneration/                    [AIImageGenerationService, provider adapters (OpenAI)]
 |   +-- Services/Texts/Rerank/AIPassageRerankService.php [passage rerank of a search: indices best-first]
 |   +-- Repo/Argus/Texts/Rerank/ArgusPassageRerank.php   [its language-model op, prompt AI.Search.Rerank]
+|   +-- Services/ImageCaptions/AIImageCaptionService.php [captions of pictures by the host's vision model]
+|   +-- Repo/Argus/ImageCaptions/ArgusImageCaption.php   [its vision op, prompt AI.Images.Caption]
+|   +-- Entities/ImageCaptions/AIImageCaption.php        [caption, keywords, visible text, tokens, cost]
 |   +-- Entities/ImageGeneration/                    [request, result, inputs, model offers]
 |   +-- Exceptions/AiBudgetExceededException.php
 +-- Domain/Batch/Services/AI/
