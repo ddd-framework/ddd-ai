@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.3.0
 
 - **feat: several image calls of one process run at once.** `AIImageGenerationService::startImageCall()` runs the
   checks and gates of `runImageCall()` and sends the request without waiting (`AIImageCallInFlight`),

@@ -43,9 +43,8 @@ Checked by a session that did not build the change, over `git diff v4.2.0..HEAD`
   `ADVANCE_SELECT_TIMEOUT_SECONDS`) with the same host and timeouts, and settles from the promise callbacks with the
   texts of the synchronous call. `runImageCall()` keeps its signature and order. `vendor/bin/phpunit`: 203 tests OK
   (incl. `AIImageGenerationConcurrentCallsTest`).
-- **Code finding for the maintainer (not a knowledge gap):** `completeImageCall()` sets `isRerender` for every enhance /
-  background removal, also for an exact removal or a true upscale, which `runImageCall()` leaves unmarked; unreachable
-  with the shipped catalog (no row declares `backgroundRemoval: exact` or `upscale`).
+- **Code finding, fixed before the tag:** `completeImageCall()` marked an exact background removal or a true upscale as a
+  redraw (`isRerender`); it now asks `isPixelFaithfulImageCall()` like the synchronous path (`AIImageGenerationPixelFaithfulCallTest`).
 - **Fixed in this pass:** SKILL.md named none of the new methods (only the reference did): a paragraph with the start /
   wait / complete example; the description routes "many calls at once" / "many in parallel" (1,024 characters, at the
   limit, by shortening wording elsewhere). The reference's "Providers" names the optional overrides for an adapter of
