@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DDD\Domain\AI\Services\ImageGeneration;
 
+use DDD\Domain\AI\Entities\ImageGeneration\AIImageGenerationProviderCall;
 use DDD\Domain\AI\Entities\ImageGeneration\AIImageGenerationRequest;
 use DDD\Domain\AI\Entities\ImageGeneration\AIImageGenerationResult;
 use DDD\Domain\AI\Entities\ImageGeneration\AIImageInput;
@@ -120,6 +121,40 @@ abstract class AIImageGenerationProviderAdapter extends Service
      * @throws AIImageGenerationProviderException
      */
     abstract public function editImages(AIImageGenerationRequest $aiImageGenerationRequest, AIModel $aiModel, string $size, ?string $quality): AIImageGenerationResult;
+
+    /**
+     * Starts {@see generateImages()} as a call that may still run, so several calls of one process run at once
+     * ({@see AIImageGenerationService::startImageCall()}). The default runs the call at once and returns it settled; an
+     * adapter whose HTTP client multiplexes sends the request and returns it unsettled, and settles it in
+     * {@see advanceProviderCalls()}. Never throws: a failure settles the call.
+     */
+    public function startGenerateImages(AIImageGenerationRequest $aiImageGenerationRequest, AIModel $aiModel, string $size, ?string $quality): AIImageGenerationProviderCall
+    {
+        try {
+            return AIImageGenerationProviderCall::settledWithResult($this->generateImages($aiImageGenerationRequest, $aiModel, $size, $quality));
+        } catch (AIImageGenerationProviderException $providerException) {
+            return AIImageGenerationProviderCall::settledWithFailure($providerException);
+        }
+    }
+
+    /** {@see startGenerateImages()} for {@see editImages()} */
+    public function startEditImages(AIImageGenerationRequest $aiImageGenerationRequest, AIModel $aiModel, string $size, ?string $quality): AIImageGenerationProviderCall
+    {
+        try {
+            return AIImageGenerationProviderCall::settledWithResult($this->editImages($aiImageGenerationRequest, $aiModel, $size, $quality));
+        } catch (AIImageGenerationProviderException $providerException) {
+            return AIImageGenerationProviderCall::settledWithFailure($providerException);
+        }
+    }
+
+    /**
+     * Lets the adapter's started calls progress for at most `$maxWaitSeconds` (it returns earlier once a call settled
+     * or nothing runs) and settles those the provider answered. The default has nothing to advance: its calls settle at
+     * their start.
+     */
+    public function advanceProviderCalls(float $maxWaitSeconds): void
+    {
+    }
 
     /**
      * A pixel-faithful enlargement of `$aiImageInput` to `$targetLongEdgePixels` (a real upscaler). Only called for a

@@ -39,7 +39,7 @@ foreach ($aiImageGenerationResult->images->getElements() as $aiGeneratedImage) {
 }
 ```
 
-`runImageCall()` in this order, nothing paid before step 5:
+`runImageCall()` in this order, nothing paid before step 5 (steps 1–4 are `prepareImageCall()`):
 
 1. `findModelOfferOfRequest()`: the named model (catalog name or provider id) or the first offer that can do the job;
    `findMissingCapability()` against its catalog capabilities. A named model that lacks one is refused with an offered
@@ -61,6 +61,46 @@ foreach ($aiImageGenerationResult->images->getElements() as $aiGeneratedImage) {
 
 A provider that refuses or fails throws `AIImageGenerationProviderException` (`providerStatus`, `providerErrorCode`,
 `isContentPolicyRefusal`); its message is short and safe to show (no URL, no key).
+
+## Several calls at once
+
+One process runs several image calls side by side (a picture set in one worker message) with three steps instead of
+`runImageCall()`:
+
+```php
+$aiImageCallsInFlight = new AIImageCallsInFlight();
+foreach ($aiImageGenerationRequests as $aiImageGenerationRequest) {
+    // steps 1–4 of runImageCall() (a refusal throws here, nothing paid), then the request is SENT, not awaited
+    $aiImageCallsInFlight->add($aiImageGenerationService->startImageCall($aiImageGenerationRequest, $billedAccount, $conversation));
+}
+while ($aiImageCallsInFlight->count() > 0) {
+    foreach ($aiImageGenerationService->waitForSettledImageCalls($aiImageCallsInFlight, 5.0)->getElements() as $settledCall) {
+        $aiImageCallsInFlight->remove($settledCall);
+        $aiImageGenerationResult = $aiImageGenerationService->completeImageCall($settledCall);   // books the cost; throws the provider's failure
+    }
+}
+```
+
+- `AIImageGenerationService::startImageCall()` returns an `AIImageCallInFlight` (the offer, `size`, `quality`, `estimatedCosts`, the ledger's
+  `AIModelCall`, the `AIImageGenerationProviderCall`); the gates ran before the request left.
+- `AIImageGenerationService::waitForSettledImageCalls()` (the calls, the longest wait) lets every adapter of the calls advance its transfers
+  (`AIImageGenerationProviderAdapter::advanceProviderCalls()`) until at least one call settled, none is left or the time
+  passed; it returns the settled ones (`AIImageCallsInFlight::getSettled()`, `countUnsettled()`).
+- `AIImageGenerationService::completeImageCall()` waits for that one call (at most `AIImageGenerationService::COMPLETE_MAX_WAIT_SECONDS` after
+  its start, in steps of `AIImageGenerationService::COMPLETE_WAIT_STEP_SECONDS`), sets the operation and the redraw
+  mark and books the cost exactly as `runImageCall()` does, once (`AIImageCallInFlight::$isCompleted`). Complete every
+  started call, also one whose pictures are thrown away: the provider charged it. A failed call books nothing.
+- Adapters: `AIImageGenerationProviderAdapter::startGenerateImages()` / `AIImageGenerationProviderAdapter::startEditImages()` default to the synchronous call, settled at once
+  (`AIImageGenerationProviderCall::settledWithResult()` / `settledWithFailure()`), so every adapter works in this mode.
+  The OpenAI adapter sends on a client of its own over one curl multi handle (`getAsyncGuzzleClient()`,
+  `getCurlMultiHandler()`, each turn waits at most `OpenAIImageGenerationProviderAdapter::ADVANCE_SELECT_TIMEOUT_SECONDS`
+  on the sockets) and settles each call from its answer with the texts of the synchronous call. An exact background
+  removal and an upscale run at their start.
+- `AIImageGenerationProviderCall`: `isSettled()`, `hasFailed()`, `getResult()` (throws the failure),
+  `getFailure()`, `settleWithResult()`, `settleWithFailure()` (a settled call stays as it is), `startedAt`,
+  `settledAt`.
+- Measured (`tests/Domain/AI/Services/ImageGeneration/AIImageGenerationConcurrentCallsTest.php`, a local stand-in of
+  the provider at one second per request): twelve started calls end after about one second, twelve at once.
 
 ## Value objects and carriers (`DDD\Domain\AI\Entities\ImageGeneration`)
 

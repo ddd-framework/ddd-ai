@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace DDD\Domain\AI\Services\ImageGeneration;
 
+use DDD\Domain\AI\Entities\ImageGeneration\AIImageCallInFlight;
+use DDD\Domain\AI\Entities\ImageGeneration\AIImageCallsInFlight;
+use DDD\Domain\AI\Entities\ImageGeneration\AIImageGenerationProviderCall;
 use DDD\Domain\AI\Entities\ImageGeneration\AIImageGenerationRequest;
 use DDD\Domain\AI\Entities\ImageGeneration\AIImageGenerationResult;
 use DDD\Domain\AI\Entities\ImageGeneration\AIImageModelOffer;
@@ -54,6 +57,12 @@ class AIImageGenerationService extends Service
 
     /** @var int The longest edge of an edit or background removal without a named size, when the config names none */
     public const int DEFAULT_CHANGE_MAX_LONG_EDGE_PIXELS = 1536;
+
+    /** @var float Seconds {@see completeImageCall()} lets a call progress per step while it waits for its answer */
+    public const float COMPLETE_WAIT_STEP_SECONDS = 1.0;
+
+    /** @var int Seconds after its start a call that never settled is failed by {@see completeImageCall()} (above every provider's own timeout) */
+    public const int COMPLETE_MAX_WAIT_SECONDS = 600;
 
     /** @var string The platform's words of an enhancement by re-render */
     public const string ENHANCE_INSTRUCTIONS = 'Enhance this photo. Keep everything that is in it exactly as it is: the composition, '
@@ -346,6 +355,107 @@ class AIImageGenerationService extends Service
      */
     public function runImageCall(AIImageGenerationRequest $aiImageGenerationRequest, ?Account $billedAccount = null, ?Entity $subjectEntity = null): AIImageGenerationResult
     {
+        $aiImageCallInFlight = $this->prepareImageCall($aiImageGenerationRequest, $billedAccount, $subjectEntity);
+        $aiImageGenerationResult = $this->callProvider(
+            $aiImageCallInFlight->providerAdapter,
+            $aiImageGenerationRequest,
+            $aiImageCallInFlight->aiModel,
+            $aiImageCallInFlight->aiImageModelOffer->getCapabilities(),
+            $aiImageCallInFlight->size,
+            $aiImageCallInFlight->quality
+        );
+        $aiImageGenerationResult->operation = $aiImageGenerationRequest->operation;
+        $this->bookCosts($aiImageGenerationResult, $aiImageCallInFlight->aiImageModelOffer, $aiImageCallInFlight->estimatedCosts, $aiImageCallInFlight->aiModelCall);
+        $aiImageCallInFlight->isCompleted = true;
+        return $aiImageGenerationResult;
+    }
+
+    /**
+     * Starts one image call that may still run, so a process runs several at once: the model, size and quality are
+     * resolved and checked and the gates run exactly as in {@see runImageCall()} (a refusal throws here, before anything
+     * is paid), then the request is sent ({@see AIImageGenerationProviderAdapter::startGenerateImages()} /
+     * `startEditImages()`). {@see waitForSettledImageCalls()} lets the started calls progress;
+     * {@see completeImageCall()} hands over the result and books the cost (call it for every started call, also one whose
+     * result is not used: the provider charged it). An exact background removal and an upscale run at their start.
+     *
+     * @param Account|null $billedAccount Who pays (the ledger falls back to the envelope's account)
+     * @param Entity|null $subjectEntity The record the call works for (a conversation), for the ledger
+     * @throws BadRequestException the request does not fit the offered models, or a gate refused it
+     */
+    public function startImageCall(AIImageGenerationRequest $aiImageGenerationRequest, ?Account $billedAccount = null, ?Entity $subjectEntity = null): AIImageCallInFlight
+    {
+        $aiImageCallInFlight = $this->prepareImageCall($aiImageGenerationRequest, $billedAccount, $subjectEntity);
+        $aiImageCallInFlight->providerCall = $this->startProviderCall($aiImageCallInFlight);
+        return $aiImageCallInFlight;
+    }
+
+    /**
+     * Lets the started calls progress until at least one of them settled (images or a failure), none is left to wait
+     * for, or `$maxWaitSeconds` passed; returns the settled ones (also those settled before). Each adapter of the calls
+     * advances its own transfers.
+     */
+    public function waitForSettledImageCalls(AIImageCallsInFlight $aiImageCallsInFlight, float $maxWaitSeconds): AIImageCallsInFlight
+    {
+        $waitUntil = microtime(true) + max(0.0, $maxWaitSeconds);
+        while ($aiImageCallsInFlight->getSettled()->count() === 0 && $aiImageCallsInFlight->count() > 0) {
+            $secondsLeft = $waitUntil - microtime(true);
+            if ($secondsLeft <= 0.0) {
+                break;
+            }
+            $advancedAdapterIds = [];
+            foreach ($aiImageCallsInFlight->getElements() as $aiImageCallInFlight) {
+                $providerAdapter = $aiImageCallInFlight->providerAdapter;
+                if ($aiImageCallInFlight->isSettled() || isset($advancedAdapterIds[spl_object_id($providerAdapter)])) {
+                    continue;
+                }
+                $advancedAdapterIds[spl_object_id($providerAdapter)] = true;
+                $providerAdapter->advanceProviderCalls($secondsLeft / max(1, $aiImageCallsInFlight->countUnsettled()));
+            }
+            if ($advancedAdapterIds === []) {
+                break;
+            }
+        }
+        return $aiImageCallsInFlight->getSettled();
+    }
+
+    /**
+     * The result of a started call: waits until it settled, then books its cost exactly as {@see runImageCall()} does
+     * (once; a second completion of the same call books nothing and answers the same result).
+     *
+     * @throws AIImageGenerationProviderException the provider refused or failed (nothing is booked)
+     */
+    public function completeImageCall(AIImageCallInFlight $aiImageCallInFlight): AIImageGenerationResult
+    {
+        $pendingCalls = new AIImageCallsInFlight();
+        $pendingCalls->add($aiImageCallInFlight);
+        while (!$aiImageCallInFlight->isSettled()) {
+            if (microtime(true) - $aiImageCallInFlight->providerCall->startedAt > static::COMPLETE_MAX_WAIT_SECONDS) {
+                // an adapter that never settles its call must not hold the process: the call fails
+                $aiImageCallInFlight->providerCall->settleWithFailure(new AIImageGenerationProviderException('The image provider did not answer in time.'));
+                break;
+            }
+            $this->waitForSettledImageCalls($pendingCalls, static::COMPLETE_WAIT_STEP_SECONDS);
+        }
+        $aiImageGenerationResult = $aiImageCallInFlight->providerCall->getResult();
+        if ($aiImageCallInFlight->isCompleted) {
+            return $aiImageGenerationResult;
+        }
+        $aiImageGenerationResult->operation = $aiImageCallInFlight->request->operation;
+        $aiImageGenerationResult->isRerender = in_array($aiImageCallInFlight->request->operation, [AIImageOperation::ENHANCE, AIImageOperation::REMOVE_BACKGROUND], true);
+        $this->bookCosts($aiImageGenerationResult, $aiImageCallInFlight->aiImageModelOffer, $aiImageCallInFlight->estimatedCosts, $aiImageCallInFlight->aiModelCall);
+        $aiImageCallInFlight->isCompleted = true;
+        return $aiImageGenerationResult;
+    }
+
+    /**
+     * The checked call before the provider runs: the offer, the composed prompt, the size and quality, the estimate,
+     * the ledger's call; the gates (eligibility, the image budget with the estimate) have passed. The provider call of
+     * the returned object is not set yet.
+     *
+     * @throws BadRequestException the request does not fit the offered models, or a gate refused it
+     */
+    protected function prepareImageCall(AIImageGenerationRequest $aiImageGenerationRequest, ?Account $billedAccount, ?Entity $subjectEntity): AIImageCallInFlight
+    {
         $aiImageModelOffer = $this->findModelOfferOfRequest($aiImageGenerationRequest);
         $capabilities = $aiImageModelOffer->getCapabilities();
         $aiModel = $aiImageModelOffer->aiModel;
@@ -378,10 +488,46 @@ class AIImageGenerationService extends Service
         if ($aiModelCallGateService->needsCostEstimateForBudgetCheck($aiModelCall)) {
             $aiModelCallGateService->refuseImageModelCallOverBudget($aiModelCall, $estimatedCosts);
         }
-        $aiImageGenerationResult = $this->callProvider($providerAdapter, $aiImageGenerationRequest, $aiModel, $capabilities, $size, $quality);
-        $aiImageGenerationResult->operation = $aiImageGenerationRequest->operation;
-        $this->bookCosts($aiImageGenerationResult, $aiImageModelOffer, $estimatedCosts, $aiModelCall);
-        return $aiImageGenerationResult;
+        $aiImageCallInFlight = new AIImageCallInFlight();
+        $aiImageCallInFlight->request = $aiImageGenerationRequest;
+        $aiImageCallInFlight->aiImageModelOffer = $aiImageModelOffer;
+        $aiImageCallInFlight->aiModel = $aiModel;
+        $aiImageCallInFlight->providerAdapter = $providerAdapter;
+        $aiImageCallInFlight->size = $size;
+        $aiImageCallInFlight->quality = $quality;
+        $aiImageCallInFlight->estimatedCosts = $estimatedCosts;
+        $aiImageCallInFlight->aiModelCall = $aiModelCall;
+        return $aiImageCallInFlight;
+    }
+
+    /**
+     * The started provider call of the operation: an exact removal or a true upscale run at once (settled), every other
+     * call is started on the adapter ({@see callProvider()} is the synchronous twin)
+     */
+    protected function startProviderCall(AIImageCallInFlight $aiImageCallInFlight): AIImageGenerationProviderCall
+    {
+        $aiImageGenerationRequest = $aiImageCallInFlight->request;
+        $capabilities = $aiImageCallInFlight->aiImageModelOffer->getCapabilities();
+        $firstInput = $aiImageGenerationRequest->inputImages->first();
+        $isExactRemoval = $aiImageGenerationRequest->operation === AIImageOperation::REMOVE_BACKGROUND && $capabilities->backgroundRemoval === AIImageModelCapabilities::BACKGROUND_REMOVAL_EXACT && $firstInput !== null;
+        $isUpscale = $aiImageGenerationRequest->operation === AIImageOperation::ENHANCE && $capabilities->upscale && $firstInput !== null;
+        if ($isExactRemoval || $isUpscale) {
+            try {
+                return AIImageGenerationProviderCall::settledWithResult($this->callProvider(
+                    $aiImageCallInFlight->providerAdapter,
+                    $aiImageGenerationRequest,
+                    $aiImageCallInFlight->aiModel,
+                    $capabilities,
+                    $aiImageCallInFlight->size,
+                    $aiImageCallInFlight->quality
+                ));
+            } catch (AIImageGenerationProviderException $providerException) {
+                return AIImageGenerationProviderCall::settledWithFailure($providerException);
+            }
+        }
+        return $aiImageGenerationRequest->inputImages->count() > 0
+            ? $aiImageCallInFlight->providerAdapter->startEditImages($aiImageGenerationRequest, $aiImageCallInFlight->aiModel, $aiImageCallInFlight->size, $aiImageCallInFlight->quality)
+            : $aiImageCallInFlight->providerAdapter->startGenerateImages($aiImageGenerationRequest, $aiImageCallInFlight->aiModel, $aiImageCallInFlight->size, $aiImageCallInFlight->quality);
     }
 
     /** The provider call of the operation: an exact removal or a true upscale where the model has one, else the edit or generation */

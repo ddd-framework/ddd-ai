@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **feat: several image calls of one process run at once.** `AIImageGenerationService::startImageCall()` runs the
+  checks and gates of `runImageCall()` and sends the request without waiting (`AIImageCallInFlight`),
+  `waitForSettledImageCalls()` lets the started calls (`AIImageCallsInFlight`) progress and returns the settled ones,
+  `completeImageCall()` hands over a result and books its cost once. Adapters gain `startGenerateImages()`,
+  `startEditImages()` and `advanceProviderCalls()` (`AIImageGenerationProviderCall`); the defaults run the call at once,
+  so an application's adapter works unchanged. The OpenAI adapter multiplexes the started calls on one curl multi
+  handle (`ADVANCE_SELECT_TIMEOUT_SECONDS`); measured against a local stand-in, twelve one-second calls end after about
+  one second. `runImageCall()` keeps its signature and behaviour (its checks moved into `prepareImageCall()`).
+  Host steps: none.
+
 ## 4.2.0
 
 - **feat: price per quality of an image model offer** (`AIImageModelOffer::findPricesPerQuality()`, an

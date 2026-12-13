@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DDD\Domain\AI\Services\ImageGeneration;
 
 use DDD\Domain\AI\Entities\ImageGeneration\AIGeneratedImage;
+use DDD\Domain\AI\Entities\ImageGeneration\AIImageGenerationProviderCall;
 use DDD\Domain\AI\Entities\ImageGeneration\AIImageGenerationRequest;
 use DDD\Domain\AI\Entities\ImageGeneration\AIImageGenerationResult;
 use DDD\Domain\AI\Entities\Models\AIModel;
@@ -14,6 +15,10 @@ use DDD\Infrastructure\Untrusted\RasterImageDecoder;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\Exception\RequestException;
+use GuzzleHttp\Handler\CurlMultiHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Promise\Utils;
+use Psr\Http\Message\ResponseInterface;
 use stdClass;
 use Throwable;
 
@@ -32,6 +37,11 @@ use Throwable;
  * image is probed by the platform's decoder ({@see RasterImageDecoder::probe()}: the type from the magic bytes against
  * its allow-list, width and height from the header; a body that is no allowed raster picture is dropped); its bytes
  * are kept as sent (OpenAI's C2PA manifest stays intact).
+ *
+ * Several calls at once: {@see startGenerateImages()} / {@see startEditImages()} send the request on a client of their
+ * own whose curl multi handle carries every started call of the process ({@see getAsyncGuzzleClient()}),
+ * {@see advanceProviderCalls()} drives it and settles each call as its answer arrives. The synchronous calls keep their
+ * client ({@see getGuzzleClient()}).
  */
 class OpenAIImageGenerationProviderAdapter extends AIImageGenerationProviderAdapter
 {
@@ -50,7 +60,20 @@ class OpenAIImageGenerationProviderAdapter extends AIImageGenerationProviderAdap
     /** @var int Characters of the provider's error message kept in an exception text */
     public const int MAX_ERROR_MESSAGE_CHARACTERS = 300;
 
+    /** @var float Seconds one turn of {@see advanceProviderCalls()} waits on the sockets at most */
+    public const float ADVANCE_SELECT_TIMEOUT_SECONDS = 0.25;
+
     protected ?Client $guzzleClient = null;
+
+    protected ?Client $asyncGuzzleClient = null;
+
+    protected ?CurlMultiHandler $curlMultiHandler = null;
+
+    /**
+     * @var array<int, AIImageGenerationProviderCall> The started calls that have not settled, by object id: state of
+     *      the process (the curl multi handle carries their transfers), never serialized or returned
+     */
+    protected array $unsettledProviderCalls = [];
 
     public function getDefaultProviderName(): string
     {
@@ -72,6 +95,112 @@ class OpenAIImageGenerationProviderAdapter extends AIImageGenerationProviderAdap
     {
         $answer = $this->sendRequest('/v1/images/edits', ['multipart' => $this->buildEditMultipart($aiImageGenerationRequest, $aiModel, $size, $quality)]);
         return $this->buildResultOfAnswer($answer, $aiModel, $size, $quality);
+    }
+
+    public function startGenerateImages(AIImageGenerationRequest $aiImageGenerationRequest, AIModel $aiModel, string $size, ?string $quality): AIImageGenerationProviderCall
+    {
+        return $this->startRequest('/v1/images/generations', ['json' => $this->buildGenerationBody($aiImageGenerationRequest, $aiModel, $size, $quality)], $aiModel, $size, $quality);
+    }
+
+    public function startEditImages(AIImageGenerationRequest $aiImageGenerationRequest, AIModel $aiModel, string $size, ?string $quality): AIImageGenerationProviderCall
+    {
+        return $this->startRequest('/v1/images/edits', ['multipart' => $this->buildEditMultipart($aiImageGenerationRequest, $aiModel, $size, $quality)], $aiModel, $size, $quality);
+    }
+
+    /**
+     * Drives the curl multi handle of the started calls: each turn waits at most
+     * {@see ADVANCE_SELECT_TIMEOUT_SECONDS} on the sockets, then the answers that arrived settle their calls. Returns
+     * once a call settled, nothing runs any more, or `$maxWaitSeconds` passed.
+     */
+    public function advanceProviderCalls(float $maxWaitSeconds): void
+    {
+        $advanceUntil = microtime(true) + max(0.0, $maxWaitSeconds);
+        do {
+            $unsettledCountBefore = $this->forgetSettledProviderCalls();
+            if ($unsettledCountBefore === 0) {
+                return;
+            }
+            $this->getCurlMultiHandler()->tick();
+            // the answers' callbacks run in the promise queue: they settle the calls
+            Utils::queue()->run();
+            if ($this->forgetSettledProviderCalls() < $unsettledCountBefore) {
+                return;
+            }
+        } while (microtime(true) < $advanceUntil);
+    }
+
+    /** Forgets the settled calls; the number still running */
+    protected function forgetSettledProviderCalls(): int
+    {
+        foreach ($this->unsettledProviderCalls as $callObjectId => $providerCall) {
+            if ($providerCall->isSettled()) {
+                unset($this->unsettledProviderCalls[$callObjectId]);
+            }
+        }
+        return count($this->unsettledProviderCalls);
+    }
+
+    /**
+     * Sends one request without waiting for its answer; the call settles in {@see advanceProviderCalls()} with the
+     * result of the answer or the provider's failure (the texts of the synchronous call)
+     *
+     * @param array<string, mixed> $requestOptions Guzzle options (`json` or `multipart`)
+     */
+    protected function startRequest(string $path, array $requestOptions, AIModel $aiModel, string $size, ?string $quality): AIImageGenerationProviderCall
+    {
+        $providerCall = new AIImageGenerationProviderCall();
+        $apiKey = $this->getApiKey();
+        if ($apiKey === '') {
+            $providerCall->settleWithFailure(new AIImageGenerationProviderException(sprintf('Image provider %s is not configured: no key is set.', $this->getProviderName())));
+            return $providerCall;
+        }
+        $requestOptions['headers'] = ['Authorization' => 'Bearer ' . $apiKey];
+        try {
+            $responsePromise = $this->getAsyncGuzzleClient()->postAsync($path, $requestOptions);
+        } catch (Throwable $startFailure) {
+            $providerCall->settleWithFailure($this->buildFailureOfRequest($startFailure));
+            return $providerCall;
+        }
+        $this->unsettledProviderCalls[spl_object_id($providerCall)] = $providerCall;
+        $responsePromise->then(
+            function (ResponseInterface $response) use ($providerCall, $aiModel, $size, $quality): void {
+                try {
+                    $providerCall->settleWithResult($this->buildResultOfAnswer($this->buildAnswerOfResponse($response), $aiModel, $size, $quality));
+                } catch (Throwable $answerFailure) {
+                    $providerCall->settleWithFailure($answerFailure);
+                }
+            },
+            function (mixed $rejectionReason) use ($providerCall): void {
+                $providerCall->settleWithFailure($this->buildFailureOfRequest($rejectionReason));
+            }
+        );
+        return $providerCall;
+    }
+
+    /** The failure of a request that did not deliver an answer: the provider's error answer, or the transport's class */
+    protected function buildFailureOfRequest(mixed $rejectionReason): AIImageGenerationProviderException
+    {
+        return match (true) {
+            $rejectionReason instanceof AIImageGenerationProviderException => $rejectionReason,
+            $rejectionReason instanceof RequestException => $this->buildProviderException($rejectionReason),
+            $rejectionReason instanceof GuzzleException => new AIImageGenerationProviderException('The image provider could not be reached (' . static::describeTransportFailure($rejectionReason) . ').', null, null, false, $rejectionReason),
+            $rejectionReason instanceof Throwable => new AIImageGenerationProviderException('The image provider call failed (' . (new \ReflectionClass($rejectionReason))->getShortName() . ').', null, null, false, $rejectionReason),
+            default => new AIImageGenerationProviderException('The image provider call failed.'),
+        };
+    }
+
+    /**
+     * The decoded answer of a response
+     *
+     * @throws AIImageGenerationProviderException the body is no JSON object
+     */
+    protected function buildAnswerOfResponse(ResponseInterface $response): stdClass
+    {
+        $answer = json_decode((string)$response->getBody(), false);
+        if (!$answer instanceof stdClass) {
+            throw new AIImageGenerationProviderException('The image provider answered without a readable body.', $response->getStatusCode());
+        }
+        return $answer;
     }
 
     /**
@@ -164,11 +293,7 @@ class OpenAIImageGenerationProviderAdapter extends AIImageGenerationProviderAdap
         } catch (GuzzleException $guzzleException) {
             throw new AIImageGenerationProviderException('The image provider could not be reached (' . static::describeTransportFailure($guzzleException) . ').', null, null, false, $guzzleException);
         }
-        $answer = json_decode((string)$response->getBody(), false);
-        if (!$answer instanceof stdClass) {
-            throw new AIImageGenerationProviderException('The image provider answered without a readable body.', $response->getStatusCode());
-        }
-        return $answer;
+        return $this->buildAnswerOfResponse($response);
     }
 
     /** The exception of a provider error answer: its message and code, a content-policy refusal marked */
@@ -266,5 +391,22 @@ class OpenAIImageGenerationProviderAdapter extends AIImageGenerationProviderAdap
             'timeout' => (int)$this->findProviderSetting('timeoutSeconds', static::DEFAULT_TIMEOUT_SECONDS),
             'connect_timeout' => 15,
         ]);
+    }
+
+    /** The client of the started calls: the same settings, its handler the process's curl multi handle */
+    protected function getAsyncGuzzleClient(): Client
+    {
+        return $this->asyncGuzzleClient ??= new Client([
+            'base_uri' => 'https://' . (string)$this->findProviderSetting('apiHost', static::DEFAULT_API_HOST),
+            'timeout' => (int)$this->findProviderSetting('timeoutSeconds', static::DEFAULT_TIMEOUT_SECONDS),
+            'connect_timeout' => 15,
+            'handler' => HandlerStack::create($this->getCurlMultiHandler()),
+        ]);
+    }
+
+    /** The curl multi handle every started call runs on */
+    protected function getCurlMultiHandler(): CurlMultiHandler
+    {
+        return $this->curlMultiHandler ??= new CurlMultiHandler(['select_timeout' => static::ADVANCE_SELECT_TIMEOUT_SECONDS]);
     }
 }
