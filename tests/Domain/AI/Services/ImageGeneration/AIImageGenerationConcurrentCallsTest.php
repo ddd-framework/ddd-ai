@@ -63,6 +63,8 @@ class AIImageGenerationConcurrentCallsTest extends TestCase
             null,
             $environment
         );
+        // a fatal error or an abort skips tearDownAfterClass()
+        register_shutdown_function(static fn() => static::stopServer());
         for ($attempt = 0; $attempt < 50; $attempt++) {
             $socket = @fsockopen('127.0.0.1', self::$serverPort, $errorNumber, $errorText, 0.1);
             if ($socket !== false) {
@@ -75,11 +77,26 @@ class AIImageGenerationConcurrentCallsTest extends TestCase
 
     public static function tearDownAfterClass(): void
     {
-        if (is_resource(self::$serverProcess)) {
-            proc_terminate(self::$serverProcess);
-            proc_close(self::$serverProcess);
-        }
+        static::stopServer();
         @unlink(self::$serverLogFile);
+    }
+
+    /**
+     * Stops the stand-in with its workers: `php -S` with PHP_CLI_SERVER_WORKERS forks worker processes that outlive a
+     * terminated parent, so the workers are ended first (while they are still its children), then the parent
+     */
+    protected static function stopServer(): void
+    {
+        if (!is_resource(self::$serverProcess)) {
+            return;
+        }
+        $serverProcessId = (int)(proc_get_status(self::$serverProcess)['pid'] ?? 0);
+        if ($serverProcessId > 0) {
+            exec('pkill -TERM -P ' . $serverProcessId . ' 2>/dev/null');
+        }
+        proc_terminate(self::$serverProcess);
+        proc_close(self::$serverProcess);
+        self::$serverProcess = null;
     }
 
     protected function setUp(): void

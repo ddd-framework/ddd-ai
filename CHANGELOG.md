@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Tests
+
+- test: `AIImageGenerationConcurrentCallsTest` stops the workers of its `php -S` server (PHP_CLI_SERVER_WORKERS) before the parent, also
+  from a shutdown function; they outlived every run before.
+
 ## 4.4.0
 
 ### Host / operator
