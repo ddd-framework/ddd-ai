@@ -441,7 +441,9 @@ class AIImageGenerationService extends Service
             return $aiImageGenerationResult;
         }
         $aiImageGenerationResult->operation = $aiImageCallInFlight->request->operation;
-        $aiImageGenerationResult->isRerender = in_array($aiImageCallInFlight->request->operation, [AIImageOperation::ENHANCE, AIImageOperation::REMOVE_BACKGROUND], true);
+        // an exact background removal or a real upscale keeps the pixels (as runImageCall() leaves it unmarked)
+        $aiImageGenerationResult->isRerender = !$this->isPixelFaithfulImageCall($aiImageCallInFlight)
+            && in_array($aiImageCallInFlight->request->operation, [AIImageOperation::ENHANCE, AIImageOperation::REMOVE_BACKGROUND], true);
         $this->bookCosts($aiImageGenerationResult, $aiImageCallInFlight->aiImageModelOffer, $aiImageCallInFlight->estimatedCosts, $aiImageCallInFlight->aiModelCall);
         $aiImageCallInFlight->isCompleted = true;
         return $aiImageGenerationResult;
@@ -504,14 +506,26 @@ class AIImageGenerationService extends Service
      * The started provider call of the operation: an exact removal or a true upscale run at once (settled), every other
      * call is started on the adapter ({@see callProvider()} is the synchronous twin)
      */
+    /**
+     * Whether a call keeps the input's pixels instead of redrawing it: an exact background removal by segmentation or a
+     * real upscale, run synchronously by {@see startProviderCall()} and never marked as a redraw.
+     */
+    protected function isPixelFaithfulImageCall(AIImageCallInFlight $aiImageCallInFlight): bool
+    {
+        $aiImageGenerationRequest = $aiImageCallInFlight->request;
+        $capabilities = $aiImageCallInFlight->aiImageModelOffer->getCapabilities();
+        if ($aiImageGenerationRequest->inputImages->first() === null) {
+            return false;
+        }
+        return ($aiImageGenerationRequest->operation === AIImageOperation::REMOVE_BACKGROUND && $capabilities->backgroundRemoval === AIImageModelCapabilities::BACKGROUND_REMOVAL_EXACT)
+            || ($aiImageGenerationRequest->operation === AIImageOperation::ENHANCE && $capabilities->upscale);
+    }
+
     protected function startProviderCall(AIImageCallInFlight $aiImageCallInFlight): AIImageGenerationProviderCall
     {
         $aiImageGenerationRequest = $aiImageCallInFlight->request;
         $capabilities = $aiImageCallInFlight->aiImageModelOffer->getCapabilities();
-        $firstInput = $aiImageGenerationRequest->inputImages->first();
-        $isExactRemoval = $aiImageGenerationRequest->operation === AIImageOperation::REMOVE_BACKGROUND && $capabilities->backgroundRemoval === AIImageModelCapabilities::BACKGROUND_REMOVAL_EXACT && $firstInput !== null;
-        $isUpscale = $aiImageGenerationRequest->operation === AIImageOperation::ENHANCE && $capabilities->upscale && $firstInput !== null;
-        if ($isExactRemoval || $isUpscale) {
+        if ($this->isPixelFaithfulImageCall($aiImageCallInFlight)) {
             try {
                 return AIImageGenerationProviderCall::settledWithResult($this->callProvider(
                     $aiImageCallInFlight->providerAdapter,
