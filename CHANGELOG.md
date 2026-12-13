@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **feat(rerank): a generic passage rerank.** `AIPassageRerankService::rerankPassageIndices(string $query, array
+  $passageTexts, ?Account $budgetAccount = null, ?Entity $billingEntity = null): array` returns the indices of the
+  passages relevant to a query, best-first, through the new Argus op `ArgusPassageRerank` (gpt-oss-120b, reasoning
+  effort `low`, fastest provider, not capped by the AI budget). At most `MAX_RERANK_CANDIDATES` (40) passages of
+  `RERANK_PASSAGE_CHARACTERS` (400) characters are sent; a parseable verdict is honoured exactly (drops included), a
+  failed call keeps the input order, a verdict is cached for `RERANK_VERDICT_CACHE_TTL_SECONDS` (600). The prompt
+  `AI.Search.Rerank` (`config/app/AI/Prompts/AI/Search/Rerank.md`) and the usage scope `AI.SEARCH.RERANK.RELEVANCE`
+  now ship with this package (`ArgusPassageRerank::AI_PROMPT_NAME`, `AI_USAGE_SCOPE`); mgamadeus/ddd-agents moves its
+  conversation-search rerank onto it and no longer ships the prompt file. No breaking change. Host steps: none (an
+  application's own `config/app/AI/Prompts/AI/Search/Rerank.md` still overrides the prompt). — skill
+  `ddd-module-ai-specialist` › "Passage rerank (search precision)"; README › "Passage rerank".
+
 ## 4.3.0
 
 - **feat: several image calls of one process run at once.** `AIImageGenerationService::startImageCall()` runs the

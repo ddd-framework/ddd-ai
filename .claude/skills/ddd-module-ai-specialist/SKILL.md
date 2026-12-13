@@ -1,6 +1,6 @@
 ---
 name: ddd-module-ai-specialist
-description: "AI models, prompts, costs, Argus AI of ddd-ai: the model catalog (config/app/AI/models.php: vendor, openRouterExternalId, prices, speed, benchmarks, agentEligible/agentTier, supportsFastMode), AIModelsService lookup, scope-based selection, AIPrompt templates, project overrides, cost estimation, gate and usage-recorder services (budget, cost ledger via App subclasses), request shapes (Responses API, reasoning effort, provider routing, fast tier, 503 fallback, egress keys), image generation over configured providers, many calls at once (AIImageGenerationService), embeddings, batch endpoints, decision models, usage envelopes (AIUsageEnvelopesService, budget bypass), compaction threshold, tier-picks and provider-endpoints commands. Use when adding LLM, image or embedding capabilities, generating or editing images (many in parallel), enforcing an AI budget, recording AI costs, grouping AI calls of a request or job, adding or repricing a model, choosing a model for a scope, managing prompts, or estimating AI costs."
+description: "AI models, prompts, costs, Argus AI of ddd-ai: the catalog (config/app/AI/models.php: vendor, openRouterExternalId, prices, speed, benchmarks, agentEligible/agentTier, supportsFastMode), AIModelsService lookup, scope selection, AIPrompt templates, project overrides, cost estimates, gate and usage-recorder services (budget, cost ledger via App subclasses), request shapes (Responses API, reasoning effort, provider routing, fast tier, 503 fallback, egress), image generation over configured providers, many at once (AIImageGenerationService), embeddings, passage rerank (AIPassageRerankService), batch endpoints, decision models, usage envelopes (AIUsageEnvelopesService, budget bypass), compaction threshold, tier-picks/provider-endpoints CLI. Use when adding LLM, image or embedding features, generating/editing images, enforcing an AI budget, recording AI costs, grouping AI calls of a request/job, reranking search hits, adding or repricing a model, choosing a model for a scope, managing prompts or estimating costs."
 metadata:
   author: mgamadeus
   version: "4.3.0"
@@ -394,6 +394,37 @@ answer, `isOpenAIResponsesAnswer()`; null falls through to the Chat and Gemini r
 - A failed answer never throws: after the load, `getLastLoadFailureReason()` names why (`http 400 from the upstream
   call: …`, a transport rejection, `an answer without text`) and `getArgusSettings()->isLoadedSuccessfully` is false.
   Treat that as a failure in the caller — never as an empty success.
+
+## Passage rerank (search precision)
+
+`DDD\Domain\AI\Services\Texts\Rerank\AIPassageRerankService` is the language-model precision stage after a
+retrieval (vector, keyword, recency): it returns the indices of the passages relevant to a query, best-first.
+
+```php
+/** @var AIPassageRerankService $aiPassageRerankService */
+$aiPassageRerankService = DDDService::instance()->getService(AIPassageRerankService::class);
+$rankedIndices = $aiPassageRerankService->rerankPassageIndices($query, $passageTexts, $account, $billingEntity);
+foreach ($rankedIndices as $passageIndex) { /* $candidates[$passageIndex] … */ }
+```
+
+- `$passageTexts` is a `string[]` index-aligned with the caller's candidates, best-first: only the first
+  `MAX_RERANK_CANDIDATES` (40) are sent, each cut to `RERANK_PASSAGE_CHARACTERS` (400) characters (window a long text
+  around the query hit before). The result is an `int[]` into that list.
+- A parseable verdict is honoured exactly: passages it leaves out are dropped, an empty verdict returns `[]`;
+  out-of-range and repeated indices of the answer are ignored. A failed or unparseable call returns every sent index
+  in input order (a broken rerank never empties a search); so does a list of 0 or 1 passage, without a call.
+- A verdict is cached for `RERANK_VERDICT_CACHE_TTL_SECONDS` (600) under a hash of the query and the sent texts (key
+  prefix `RERANK_VERDICT_CACHE_KEY_PREFIX`); a failure is not cached.
+- The call is the Argus op `DDD\Domain\AI\Repo\Argus\Texts\Rerank\ArgusPassageRerank`: gpt-oss-120b at reasoning
+  effort `low`, temperature 0, fastest provider, `enforceBudget: false` (never capped by the account's AI budget, the
+  usage is recorded), prompt `ArgusPassageRerank::AI_PROMPT_NAME` (`AI.Search.Rerank`,
+  `config/app/AI/Prompts/AI/Search/Rerank.md`), usage scope `ArgusPassageRerank::AI_USAGE_SCOPE`
+  (`AI.SEARCH.RERANK.RELEVANCE`). The passages are labelled `c0`, `c1`, … (a bare number lets a cheap model fuse
+  indices); the answer is `{"ranking": ["c2","c0"]}`. Without an open usage envelope a host gate may refuse the call;
+  the rerank then keeps the input order.
+- Override points (subclass in `App\Domain\AI\Services\Texts\Rerank`): `createPassageRerank()` (the op, e.g. another
+  model), `buildSentPassageTexts()`, `getRerankVerdictCache()`. An application changes the prompt with its own
+  `config/app/AI/Prompts/AI/Search/Rerank.md`.
 
 ## Image Generation
 

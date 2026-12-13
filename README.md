@@ -67,6 +67,13 @@ adapter interface has `removeBackgroundExactly()` and `upscaleImage()`), Google 
 The model calls name their key variables in the config `AI/modelCalls.php` (`openRouterApiKeyEnvName`, default
 `AI_MODEL_CALLS_OPENROUTER_API_KEY`; `liteLlmApiKeyEnvName`, `openRouterPassthroughApiKeyEnvName`, default none).
 
+### Passage rerank
+
+`AIPassageRerankService::rerankPassageIndices($query, $passageTexts, $budgetAccount, $billingEntity)` returns the
+indices of the passages relevant to a search query, best-first (at most 40 passages of 400 characters, verdict cached
+for 600 s, input order kept when the call fails) through the Argus op `ArgusPassageRerank` (prompt `AI.Search.Rerank`,
+usage scope `AI.SEARCH.RERANK.RELEVANCE`). Details: skill `ddd-module-ai-specialist` › "Passage rerank".
+
 ## Service registration
 
 Add to your project's `services.yaml`:

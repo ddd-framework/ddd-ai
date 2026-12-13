@@ -32,6 +32,8 @@ src/
 |   |   +-- Traits/ArgusAIImageModelTrait.php          [Image generation trait]
 |   +-- Services/AIModelsService.php, AIPromptsService.php
 |   +-- Services/ImageGeneration/                    [AIImageGenerationService, provider adapters (OpenAI)]
+|   +-- Services/Texts/Rerank/AIPassageRerankService.php [passage rerank of a search: indices best-first]
+|   +-- Repo/Argus/Texts/Rerank/ArgusPassageRerank.php   [its language-model op, prompt AI.Search.Rerank]
 |   +-- Entities/ImageGeneration/                    [request, result, inputs, model offers]
 |   +-- Exceptions/AiBudgetExceededException.php
 +-- Domain/Batch/Services/AI/
