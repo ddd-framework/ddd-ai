@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Host / operator
+
+- **No step needed, no breaking change.** No new setting, right, console option or schema step; floors unchanged.
+- **Ships with the package:** the prompt `AI.Search.Rerank` (`config/app/AI/Prompts/AI/Search/Rerank.md`; an
+  application's own file at that path still overrides it) and the usage scope `AI.SEARCH.RERANK.RELEVANCE` of the
+  rerank's costs. The rerank calls gpt-oss-120b over OpenRouter and is never capped by an AI budget; a host usage gate
+  that refuses the call leaves the input order.
+- Update together with mgamadeus/ddd-agents (its conversation search reranks through this service and no longer
+  ships the prompt file).
+
 - **feat(rerank): a generic passage rerank.** `AIPassageRerankService::rerankPassageIndices(string $query, array
   $passageTexts, ?Account $budgetAccount = null, ?Entity $billingEntity = null): array` returns the indices of the
   passages relevant to a query, best-first, through the new Argus op `ArgusPassageRerank` (gpt-oss-120b, reasoning
