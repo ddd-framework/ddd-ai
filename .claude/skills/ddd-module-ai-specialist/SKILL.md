@@ -1,6 +1,6 @@
 ---
 name: ddd-module-ai-specialist
-description: "AI models, prompts, costs and Argus AI integration of ddd-ai: the model catalog (config/app/AI/models.php: vendor, openRouterExternalId, prices, speed and benchmarks, agentEligible/agentTier, supportsFastMode), AIModelsService lookup and scope-based selection, AIPrompt templates with project overrides, cost estimation, gate and usage-recorder services (budget, cost ledger via App subclasses), request shapes (Responses API, reasoning effort, provider routing, fast tier, 503 fallback, egress keys), image generation over configured providers (AIImageGenerationService), embeddings, batch endpoints, decision models, usage envelopes (AIUsageEnvelopesService, budget bypass), compaction threshold, commands tier-picks and provider-endpoints. Use when adding LLM, image or embedding capabilities, generating or editing images, enforcing an AI budget or recording AI costs, grouping AI calls of a request or job, adding or repricing a model, choosing a model for a scope, managing prompts, or estimating AI costs."
+description: "AI models, prompts, costs, Argus AI of ddd-ai: the model catalog (config/app/AI/models.php: vendor, openRouterExternalId, prices, speed, benchmarks, agentEligible/agentTier, supportsFastMode), AIModelsService lookup, scope-based selection, AIPrompt templates, project overrides, cost estimation, gate and usage-recorder services (budget, cost ledger via App subclasses), request shapes (Responses API, reasoning effort, provider routing, fast tier, 503 fallback, egress keys), image generation over configured providers, many calls at once (AIImageGenerationService), embeddings, batch endpoints, decision models, usage envelopes (AIUsageEnvelopesService, budget bypass), compaction threshold, tier-picks and provider-endpoints commands. Use when adding LLM, image or embedding capabilities, generating or editing images (many in parallel), enforcing an AI budget, recording AI costs, grouping AI calls of a request or job, adding or repricing a model, choosing a model for a scope, managing prompts, or estimating AI costs."
 metadata:
   author: mgamadeus
   version: "4.2.0"
@@ -406,6 +406,27 @@ provider's tokens under the usage scope `AI.ImageGeneration`. `app:ai:image-gene
 deployment offers. The price of one image per quality before a pick: `AIImageModelOffer::findPricesPerQuality()`;
 the cost of one image of a call: `AIImageGenerationResult::getCostsPerImage()`. Settings, the call's steps, the catalog keys, adding a provider and what is not supported yet:
 [references/image-generation.md](references/image-generation.md).
+
+**Many pictures at once in one process (4.3):** instead of `runImageCall()`, `AIImageGenerationService::startImageCall()`
+checks, gates and SENDS each call (an `AIImageCallInFlight`, collected in an `AIImageCallsInFlight`),
+`AIImageGenerationService::waitForSettledImageCalls()` returns the calls the provider answered,
+`AIImageGenerationService::completeImageCall()` hands over each result and books its cost once (complete every started
+call; a failure throws there). The OpenAI adapter runs the started calls on one curl multi handle (twelve one-second
+calls end after about one second); an adapter without `startGenerateImages()` / `startEditImages()` /
+`advanceProviderCalls()` of its own runs each call at its start (`AIImageGenerationProviderCall` settled at once).
+
+```php
+$aiImageCallsInFlight = new AIImageCallsInFlight();
+foreach ($aiImageGenerationRequests as $aiImageGenerationRequest) {
+    $aiImageCallsInFlight->add($aiImageGenerationService->startImageCall($aiImageGenerationRequest, $billedAccount));
+}
+while ($aiImageCallsInFlight->count() > 0) {
+    foreach ($aiImageGenerationService->waitForSettledImageCalls($aiImageCallsInFlight, 5.0) as $settledImageCall) {
+        $aiImageCallsInFlight->remove($settledImageCall);
+        $aiImageGenerationResult = $aiImageGenerationService->completeImageCall($settledImageCall);
+    }
+}
+```
 
 **Through an Argus endpoint:** `ArgusAIImageModelTrait` (extends language trait):
 

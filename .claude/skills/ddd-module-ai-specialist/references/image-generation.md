@@ -154,14 +154,17 @@ rows, retiring at OpenAI 2027-02-10, offered by no provider).
 `AIImageGenerationProviderAdapter` (abstract service): `getProviderName()` (the name it is registered under),
 `findProviderSetting()`, `getApiKeyEnvironmentVariableName()`, `isConfigured()`, `getModelNames()`, abstract
 `generateImages()` and `editImages()`; `upscaleImage()` and `removeBackgroundExactly()` throw by default and are called
-only for a model whose catalog row declares the capability.
+only for a model whose catalog row declares the capability. For several calls at once an adapter may override
+`startGenerateImages()`, `startEditImages()` (send, return an unsettled `AIImageGenerationProviderCall`, never throw)
+and `advanceProviderCalls()` (drive its transfers, settle what arrived); without them its calls run one by one at their
+start ([Several calls at once](#several-calls-at-once)).
 
 `OpenAIImageGenerationProviderAdapter` (`openAi`): `/v1/images/generations` (JSON) and `/v1/images/edits` (multipart
 `image[]`, `mask`), `background=transparent` with PNG or WebP, `output_format`, `moderation`, `safety_identifier`.
 Every answer is `b64_json`: each image is probed by Core's `RasterImageDecoder::probe()` (type from the magic bytes,
 size from the header; anything else is dropped), its bytes kept as sent. OpenAI has no upscaler and no segmentation
-model: its rows say `upscale: false`, `backgroundRemoval: rerender`. Its Guzzle client is a fixed-host sink in
-`config/untrusted-sinks-allowlist.php`.
+model: its rows say `upscale: false`, `backgroundRemoval: rerender`. Its Guzzle clients (the synchronous one and the
+one of the started calls, same host and timeouts) are a fixed-host sink in `config/untrusted-sinks-allowlist.php`.
 
 A further provider: a subclass of the adapter, registered in `provider.adapters` with its settings under its name and
 catalog rows with `imageCapabilities`; an application may also bind a subclass at the path of a shipped adapter.

@@ -10,7 +10,7 @@
   so an application's adapter works unchanged. The OpenAI adapter multiplexes the started calls on one curl multi
   handle (`ADVANCE_SELECT_TIMEOUT_SECONDS`); measured against a local stand-in, twelve one-second calls end after about
   one second. `runImageCall()` keeps its signature and behaviour (its checks moved into `prepareImageCall()`).
-  Host steps: none.
+  No breaking change: the new methods are additions. Host steps: none.
 
 ## 4.2.0
 

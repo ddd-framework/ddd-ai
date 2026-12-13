@@ -59,7 +59,9 @@ application's file at that path sets only the keys it changes). A provider is of
 set and resolved; OpenAI (`OpenAIImageGenerationProviderAdapter`, GPT Image 2.6 Sunburst and Flare) ships. A request is
 checked against the model's catalog capabilities and passes the budget gate before anything is paid; the cost is booked
 from the provider's tokens under the usage scope `AI.ImageGeneration`. `php bin/console app:ai:image-generation:providers`
-lists what a deployment offers. Not yet supported: an exact background removal or upscaler (a fal.ai adapter; the
+lists what a deployment offers. One process runs many image calls at once: `startImageCall()` sends each call,
+`waitForSettledImageCalls()` returns the answered ones, `completeImageCall()` hands over each result and books its cost
+(the OpenAI adapter multiplexes them on one curl multi handle). Not yet supported: an exact background removal or upscaler (a fal.ai adapter; the
 adapter interface has `removeBackgroundExactly()` and `upscaleImage()`), Google image models.
 
 The model calls name their key variables in the config `AI/modelCalls.php` (`openRouterApiKeyEnvName`, default
