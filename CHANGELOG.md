@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Added
+
+- **Image captions by the host's vision model** (`AIImageCaptionService::generateImageCaption()` →
+  `AIImageCaption`): a caption in the asked language, English keywords, the visible text and whether the picture
+  holds text, for a picture's bytes (JPEG, PNG, GIF, WebP, measured; at most `AI.imageCaption.maxImageBytes`). No model
+  is fixed in the package: the caller's model, else `AI.imageCaption.model`, else the new general vision setting
+  `AI.vision.defaultModel`; none = no caption, the reason names the setting. Each call is booked in the AI usage logs
+  under `AI.IMAGE.CAPTION.TILE` / `AI.IMAGE.CAPTION.PREVIEW` (model, tokens, cost). Prompt `AI.Images.Caption`. Model
+  output is cleaned and capped (control, text-direction and invisible characters). Used by `mgamadeus/ddd-clouddrive`
+  for pictures without description.
+
+### Host / operator
+
+- Nothing changes until a host names a vision model: `AI.vision.defaultModel` (e.g. `OPENAI.GPT6_LUNA`, a model of
+  `AI.models` with `hasVisionCapabilities`) in `config/app/AI/vision.php`, or `AI.imageCaption.model` for captions
+  only. **Once it is set, a drive host with `mgamadeus/ddd-clouddrive` sends pictures without a description to that
+  provider by default** (switch off: `AI.imageCaption.enabled: false`, or the drive's per-tenant switches).
+
 ### Tests
 
 - test: `AIImageGenerationConcurrentCallsTest` stops the workers of its `php -S` server (PHP_CLI_SERVER_WORKERS) before the parent, also

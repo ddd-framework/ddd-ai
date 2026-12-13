@@ -1,6 +1,6 @@
 ---
 name: ddd-module-ai-specialist
-description: "AI models, prompts, costs, Argus AI of ddd-ai: the catalog (config/app/AI/models.php: vendor, openRouterExternalId, prices, speed, benchmarks, agentEligible/agentTier, supportsFastMode), AIModelsService lookup, scope selection, AIPrompt templates, project overrides, cost estimates, gate and usage-recorder services (budget, cost ledger via App subclasses), request shapes (Responses API, reasoning effort, provider routing, fast tier, 503 fallback, egress), image generation over configured providers, many at once (AIImageGenerationService), embeddings, passage rerank (AIPassageRerankService), batch endpoints, decision models, usage envelopes (AIUsageEnvelopesService, budget bypass), compaction threshold, tier-picks/provider-endpoints CLI. Use when adding LLM, image or embedding features, generating/editing images, enforcing an AI budget, recording AI costs, grouping AI calls of a request/job, reranking search hits, adding or repricing a model, choosing a model for a scope, managing prompts or estimating costs."
+description: "AI models, prompts, costs, Argus AI of ddd-ai: the catalog (config/app/AI/models.php: vendor, openRouterExternalId, prices, speed, benchmarks, agentEligible/agentTier, supportsFastMode), AIModelsService lookup, scope selection, AIPrompt templates, project overrides, cost estimates, gate and usage-recorder services (budget, cost ledger via App subclasses), request shapes (Responses API, reasoning effort, provider routing, fast tier, 503 fallback, egress), image generation over configured providers, many at once (AIImageGenerationService), embeddings, passage rerank (AIPassageRerankService), image captions by the host's vision model (AIImageCaptionService, AI.vision.defaultModel), batch endpoints, decision models, usage envelopes (AIUsageEnvelopesService, budget bypass), compaction threshold, tier-picks/provider-endpoints CLI. Use when adding LLM, image or embedding features, generating/editing images, enforcing an AI budget, recording AI costs, grouping AI calls of a request/job, reranking search hits, captioning pictures with a vision model, adding or repricing a model, choosing a model for a scope, managing prompts or estimating costs."
 metadata:
   author: mgamadeus
   version: "4.4.0"
@@ -425,6 +425,40 @@ foreach ($rankedIndices as $passageIndex) { /* $candidates[$passageIndex] … */
 - Override points (subclass in `App\Domain\AI\Services\Texts\Rerank`): `createPassageRerank()` (the op, e.g. another
   model), `buildSentPassageTexts()`, `getRerankVerdictCache()`. An application changes the prompt with its own
   `config/app/AI/Prompts/AI/Search/Rerank.md`.
+
+## Image captions (vision)
+
+`DDD\Domain\AI\Services\ImageCaptions\AIImageCaptionService` captions one picture with the host's vision model: a
+caption in the asked language, English keywords, the visible text and whether the picture holds text
+(`DDD\Domain\AI\Entities\ImageCaptions\AIImageCaption`). A drive host uses it for pictures without description.
+
+```php
+/** @var AIImageCaptionService $aiImageCaptionService */
+$aiImageCaptionService = DDDService::instance()->getService(AIImageCaptionService::class);
+$aiImageCaption = $aiImageCaptionService->generateImageCaption($tileBytes, 'de', AIImageCaption::INPUT_KIND_TILE);
+if (!$aiImageCaption->isGenerated) { /* $aiImageCaption->failureReason */ }
+```
+
+- **No model in the package.** `AIImageCaptionService::resolveCaptionModelName()`: the caller's `$modelName`, else
+  `AI.imageCaption.model`, else the host's general vision model `AI.vision.defaultModel` (`config/app/AI/vision.php`,
+  null by default). None, a name missing from `AI.models` or a model without `hasVisionCapabilities` = no caption;
+  `AIImageCaptionService::findCaptionsOffReason()` names the setting. `AI.imageCaption.enabled` false switches it off.
+- **Costs per purpose:** the usage scope is `ArgusImageCaption::AI_USAGE_SCOPE_PREFIX` plus the input kind
+  (`AI.IMAGE.CAPTION.TILE`, `AI.IMAGE.CAPTION.PREVIEW`); the AI usage logs book model, tokens and cost of each call, and
+  the result carries `inputTokens`, `outputTokens`, `costInUSD`. A second look with the larger picture is due when
+  `AIImageCaption::isWorthASecondPassWithPreview()` (the TILE was read and holds text).
+- **Foreign in and out:** the type is measured from the bytes (`AIImageCaptionService::MIME_TYPES_BY_FORMAT`: JPEG,
+  PNG, GIF, WebP), larger than `AI.imageCaption.maxImageBytes` (8 MB, `AIImageCaptionService::DEFAULT_MAX_IMAGE_BYTES`)
+  is refused before the call; the answer is cleaned and capped by `AIImageCaption::setAnswer()` /
+  `AIImageCaption::cleanText()` (control, text-direction, invisible characters; `AIImageCaption::MAX_CAPTION_CHARACTERS`,
+  `AIImageCaption::MAX_VISIBLE_TEXT_CHARACTERS`, `AIImageCaption::MAX_KEYWORDS`, `AIImageCaption::MAX_KEYWORD_CHARACTERS`).
+  A malformed language falls back to `AIImageCaptionService::DEFAULT_LANGUAGE_CODE`
+  (`AIImageCaptionService::LANGUAGE_CODE_PATTERN`). Never throws: `AIImageCaption::notGenerated()` with the reason.
+- The call is the Argus op `DDD\Domain\AI\Repo\Argus\ImageCaptions\ArgusImageCaption` (model set by
+  `ArgusImageCaption::useAIModel()`, cheapest provider, JSON answer), prompt `ArgusImageCaption::AI_PROMPT_NAME`
+  (`AI.Images.Caption`, `config/app/AI/Prompts/AI/Images/Caption.md`; an application overrides it at the same path).
+  Override points: `createImageCaption()`, `findAIModel()`. Constants `AIImageCaption::INPUT_KIND_TILE`,
+  `AIImageCaption::INPUT_KIND_PREVIEW`, `AIImageCaption::INPUT_KINDS`.
 
 ## Image Generation
 
