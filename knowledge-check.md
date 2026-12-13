@@ -1,66 +1,58 @@
-# Knowledge check 4.3.0
+# Knowledge check 4.4.0
 
-Version: 4.3.0
-Since: v4.2.0
+Version: 4.4.0
+Since: v4.3.0
 
 ## Changelog entries
 
-- **feat: several image calls of one process run at once.** `AIImageGenerationService::startImageCall()` runs the checks and gates of `runImageCall()` and sends the request without waiting (`AIImageCallInFlight`), `waitForSettledImageCalls()` lets the started calls (`AIImageCallsInFlight`) progress and returns the settled ones, `completeImageCall()` hands over a result and books its cost once. Adapters gain `startGenerateImages()`, `startEditImages()` and `advanceProviderCalls()` (`AIImageGenerationProviderCall`); the defaults run the call at once, so an application's adapter works unchanged. The OpenAI adapter multiplexes the started calls on one curl multi handle (`ADVANCE_SELECT_TIMEOUT_SECONDS`); measured against a local stand-in, twelve one-second calls end after about one second. `runImageCall()` keeps its signature and behaviour (its checks moved into `prepareImageCall()`). No breaking change: the new methods are additions. Host steps: none. — skill `ddd-module-ai-specialist` › "Image
-  Generation" ("Many pictures at once in one process", with the start / wait / complete example) and
-  `references/image-generation.md` › "Several calls at once" and "Providers"; README › "Image generation".
+- **No step needed, no breaking change.** No new setting, right, console option or schema step; floors unchanged. — CHANGELOG › Unreleased › "Host / operator" (adoption steps)
+- **Ships with the package:** the prompt `AI.Search.Rerank` (`config/app/AI/Prompts/AI/Search/Rerank.md`; an application's own file at that path still overrides it) and the usage scope `AI.SEARCH.RERANK.RELEVANCE` of the rerank's costs. The rerank calls gpt-oss-120b over OpenRouter and is never capped by an AI budget; a host usage gate that refuses the call leaves the input order. — skill `ddd-module-ai-specialist` › "Passage rerank (search precision)"; README › "Passage rerank"
+- Update together with mgamadeus/ddd-agents (its conversation search reranks through this service and no longer ships the prompt file). — mgamadeus/ddd-agents CHANGELOG (refactor(search)) and its `ddd-module-agents-context-specialist` › `references/recall-and-search.md`
+- **feat(rerank): a generic passage rerank.** `AIPassageRerankService::rerankPassageIndices(string $query, array $passageTexts, ?Account $budgetAccount = null, ?Entity $billingEntity = null): array` returns the indices of the passages relevant to a query, best-first, through the new Argus op `ArgusPassageRerank` (gpt-oss-120b, reasoning effort `low`, fastest provider, not capped by the AI budget). At most `MAX_RERANK_CANDIDATES` (40) passages of `RERANK_PASSAGE_CHARACTERS` (400) characters are sent; a parseable verdict is honoured exactly (drops included), a failed call keeps the input order, a verdict is cached for `RERANK_VERDICT_CACHE_TTL_SECONDS` (600). The prompt `AI.Search.Rerank` (`config/app/AI/Prompts/AI/Search/Rerank.md`) and the usage scope `AI.SEARCH.RERANK.RELEVANCE` now ship with this package (`ArgusPassageRerank::AI_PROMPT_NAME`, `AI_USAGE_SCOPE`); mgamadeus/ddd-agents moves its conversation-search rerank onto it and no longer ships the prompt file. No breaking change. Host steps: none (an application's own `config/app/AI/Prompts/AI/Search/Rerank.md` still overrides the prompt). — skill `ddd-module-ai-specialist` › "Passage rerank (search precision)"; README › "Passage rerank". — skill `ddd-module-ai-specialist` › "Passage rerank (search precision)"; README › "Passage rerank"
 
 ## New symbols
 
 | Symbol | Declared in | Knowledge |
 |---|---|---|
-| `AIImageCallInFlight` | src/Domain/AI/Entities/ImageGeneration/AIImageCallInFlight.php | .claude/skills/ddd-module-ai-specialist/SKILL.md |
-| `AIImageCallsInFlight` | src/Domain/AI/Entities/ImageGeneration/AIImageCallsInFlight.php | .claude/skills/ddd-module-ai-specialist/SKILL.md |
-| `AIImageGenerationProviderAdapter::advanceProviderCalls()` | src/Domain/AI/Services/ImageGeneration/AIImageGenerationProviderAdapter.php | .claude/skills/ddd-module-ai-specialist/references/image-generation.md |
-| `AIImageGenerationProviderAdapter::startEditImages()` | src/Domain/AI/Services/ImageGeneration/AIImageGenerationProviderAdapter.php | .claude/skills/ddd-module-ai-specialist/references/image-generation.md |
-| `AIImageGenerationProviderAdapter::startGenerateImages()` | src/Domain/AI/Services/ImageGeneration/AIImageGenerationProviderAdapter.php | .claude/skills/ddd-module-ai-specialist/references/image-generation.md |
-| `AIImageGenerationProviderCall` | src/Domain/AI/Entities/ImageGeneration/AIImageGenerationProviderCall.php | .claude/skills/ddd-module-ai-specialist/SKILL.md |
-| `AIImageGenerationService::COMPLETE_MAX_WAIT_SECONDS` | src/Domain/AI/Services/ImageGeneration/AIImageGenerationService.php | .claude/skills/ddd-module-ai-specialist/references/image-generation.md |
-| `AIImageGenerationService::COMPLETE_WAIT_STEP_SECONDS` | src/Domain/AI/Services/ImageGeneration/AIImageGenerationService.php | .claude/skills/ddd-module-ai-specialist/references/image-generation.md |
-| `AIImageGenerationService::completeImageCall()` | src/Domain/AI/Services/ImageGeneration/AIImageGenerationService.php | .claude/skills/ddd-module-ai-specialist/SKILL.md |
-| `AIImageGenerationService::startImageCall()` | src/Domain/AI/Services/ImageGeneration/AIImageGenerationService.php | .claude/skills/ddd-module-ai-specialist/SKILL.md |
-| `AIImageGenerationService::waitForSettledImageCalls()` | src/Domain/AI/Services/ImageGeneration/AIImageGenerationService.php | .claude/skills/ddd-module-ai-specialist/SKILL.md |
-| `OpenAIImageGenerationProviderAdapter::ADVANCE_SELECT_TIMEOUT_SECONDS` | src/Domain/AI/Services/ImageGeneration/OpenAIImageGenerationProviderAdapter.php | .claude/skills/ddd-module-ai-specialist/references/image-generation.md |
+| `AIPassageRerankService` | src/Domain/AI/Services/Texts/Rerank/AIPassageRerankService.php | .claude/skills/ddd-module-ai-specialist/SKILL.md |
+| `ArgusPassageRerank` | src/Domain/AI/Repo/Argus/Texts/Rerank/ArgusPassageRerank.php | .claude/skills/ddd-module-ai-specialist/SKILL.md |
 
 ## Knowledge pass (a fresh session, not the one that built the change)
 
-Checked by a session that did not build the change, over `git diff v4.2.0..HEAD` (ffa39a2), `## Unreleased`, the skill,
-`references/image-generation.md` and the README.
+Checked by a session that did not build the change, over `git diff v4.3.0..HEAD` (3f9a95b), `## Unreleased`, the skill,
+README and AGENTS.md.
 
-- **Code against docs (checked):** `startImageCall()` runs `prepareImageCall()` (offer, capabilities, size and quality,
-  eligibility and budget gates with the estimate; a refusal throws before anything is sent) and then the adapter's
-  `startGenerateImages()` / `startEditImages()`; an exact background removal or an upscale runs synchronously at its
-  start. `waitForSettledImageCalls()` advances each adapter of the unsettled calls once per round until one call settled,
-  none is left or the time passed, and returns every settled call (also those settled before); the caller removes them
-  from its set. `completeImageCall()` waits in steps of `COMPLETE_WAIT_STEP_SECONDS`, fails a call older than
-  `COMPLETE_MAX_WAIT_SECONDS`, throws the provider's failure (nothing booked), books once (`isCompleted`; a second
-  completion returns the same result). The adapter defaults call `generateImages()` / `editImages()` and settle at once;
-  the OpenAI adapter sends on its own client over one `CurlMultiHandler` (`select_timeout`
-  `ADVANCE_SELECT_TIMEOUT_SECONDS`) with the same host and timeouts, and settles from the promise callbacks with the
-  texts of the synchronous call. `runImageCall()` keeps its signature and order. `vendor/bin/phpunit`: 203 tests OK
-  (incl. `AIImageGenerationConcurrentCallsTest`).
-- **Code finding, fixed before the tag:** `completeImageCall()` marked an exact background removal or a true upscale as a
-  redraw (`isRerender`); it now asks `isPixelFaithfulImageCall()` like the synchronous path (`AIImageGenerationPixelFaithfulCallTest`).
-- **Fixed in this pass:** SKILL.md named none of the new methods (only the reference did): a paragraph with the start /
-  wait / complete example; the description routes "many calls at once" / "many in parallel" (1,024 characters, at the
-  limit, by shortening wording elsewhere). The reference's "Providers" names the optional overrides for an adapter of
-  its own and the second Guzzle client of the OpenAI adapter (same allowlisted fixed host). README › "Image generation"
-  names the three calls. CHANGELOG says "No breaking change" explicitly.
-- **ddd-standards:** no token, secret, setting or env variable added; the new HTTP client goes to the configured
-  provider host, covered by the existing `config/untrusted-sinks-allowlist.php` entry of the adapter file.
+- **Code against docs (checked):** `rerankPassageIndices()` sends the first `MAX_RERANK_CANDIDATES` passages, each cut to
+  `RERANK_PASSAGE_CHARACTERS` (multibyte-safe), returns without a call for 0 or 1 passage, honours a parseable verdict
+  exactly (drops, empty verdict, out-of-range and repeated indices ignored), returns the sent indices in input order on
+  a thrown or unparseable call and caches only a verdict (`RERANK_VERDICT_CACHE_KEY_PREFIX` + sha256 of the trimmed
+  query and the sent texts, `RERANK_VERDICT_CACHE_TTL_SECONDS`). `ArgusPassageRerank` carries gpt-oss-120b, effort
+  `low`, temperature 0, speed routing, `enforceBudget: false`, prompt `AI_PROMPT_NAME`, scope `AI_USAGE_SCOPE`; labels
+  `c<index>`, strips a code fence, a fused label becomes one out-of-range index. The service lies in the module's public
+  `DDD\Domain\AI\Services\` namespace (fetchable with `getService()`). Matches the skill section, the README and the
+  changelog.
+- **Code finding:** none blocking. A verdict served from the cache books no usage (intended: no call). The verdict cache
+  key is not scoped by account or database scope; it holds only indices derived from the query and the texts
+  themselves, so nothing leaks between tenants.
+- **ddd-standards:** no token, secret, env variable or own setting added; the HTTP call goes through the existing Argus
+  OpenRouter op path; the cache goes through Core's `Cache`.
+- **Code rules:** no `private` / `final`, `declare(strict_types=1)` in every new file.
+- Skills new or updated, their `description` triggers: `ddd-module-ai-specialist` — body section "Passage rerank
+  (search precision)"; the description names "passage rerank (AIPassageRerankService)" and the trigger "reranking
+  search hits" (1,022 characters, under the limit, no space-hash, quoted). No new skill.
+- References and READMEs updated: README.md › "Passage rerank", AGENTS.md (source tree), CHANGELOG.md (Host / operator
+  part added in this pass).
+- Stale knowledge removed (renamed or removed symbols, contradictions, packages that link here): none in this package;
+  mgamadeus/ddd-agents removed its copy of the prompt file and points its search reference at this service.
 - Version fields of the release: `composer.json` `version`, SKILL.md `metadata.version`.
-- Skills new or updated, their `description` triggers: `ddd-module-ai-specialist` (body paragraph and example; the
-  description now names "many calls at once" and "generating or editing images (many in parallel)"). No new skill.
-- References and READMEs updated: `references/image-generation.md` (Providers), README.md, CHANGELOG.md.
-- Stale knowledge removed: none found; "Its Guzzle client" (singular) in the reference corrected to both clients.
+- Tests: `vendor/bin/phpunit` 213 tests, the new `AIPassageRerankServiceTest` (8) green. One failure outside this change:
+  `AIImageGenerationConcurrentCallsTest::testTwelveStartedCallsRunAtOnceAndEachCostIsBookedOnce` measured at most 4
+  overlapping requests (expects 10) on a machine under load average 24; it measures the built-in PHP server's
+  workers, not the package code.
 
 ## Trigger questions
 
 | Question | Skill picked |
 |---|---|
-| "I need to generate many pictures at once for one job: how do I avoid waiting for each image call in turn?" | `ddd-module-ai-specialist` ("Many pictures at once in one process" → `startImageCall()`, `waitForSettledImageCalls()`, `completeImageCall()`; `references/image-generation.md` › "Several calls at once") |
-| "Can a worker run several image calls in parallel in one process, and what must my own provider adapter implement for that?" | `ddd-module-ai-specialist` (`references/image-generation.md` › "Providers": `startGenerateImages()`, `startEditImages()`, `advanceProviderCalls()`; the defaults run synchronously) |
+| "My search returns a scatter of loosely related hits after the vector search: how do I let a model keep only the relevant ones, best-first?" | `ddd-module-ai-specialist` ("passage rerank", "reranking search hits" → "Passage rerank (search precision)": `AIPassageRerankService::rerankPassageIndices()`) |
+| "Which model and prompt does the rerank use, is it capped by the account's AI budget, and how do I change its prompt in my application?" | `ddd-module-ai-specialist` (`ArgusPassageRerank`: gpt-oss-120b effort low, `enforceBudget: false`, prompt `AI.Search.Rerank` overridden by the app's own `config/app/AI/Prompts/AI/Search/Rerank.md`) |
