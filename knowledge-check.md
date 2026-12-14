@@ -1,60 +1,59 @@
-# Knowledge check 4.5.0
+# Knowledge check 4.6.0
 
-Version: 4.5.0
-Since: v4.4.0
+Version: 4.6.0
+Since: v4.5.0
 
 ## Changelog entries
 
-- **Image captions by the host's vision model** (`AIImageCaptionService::generateImageCaption()` → `AIImageCaption`): a caption in the asked language, English keywords, the visible text and whether the picture holds text, for a picture's bytes (JPEG, PNG, GIF, WebP, measured; at most `AI.imageCaption.maxImageBytes`). No model is fixed in the package: the caller's model, else `AI.imageCaption.model`, else the new general vision setting `AI.vision.defaultModel`; none = no caption, the reason names the setting. Each call is booked in the AI usage logs under `AI.IMAGE.CAPTION.TILE` / `AI.IMAGE.CAPTION.PREVIEW` (model, tokens, cost). Prompt `AI.Images.Caption`. Model output is cleaned and capped (control, text-direction and invisible characters). Used by `mgamadeus/ddd-clouddrive` for pictures without description. — skill `ddd-module-ai-specialist` › "Image captions (vision)"; README › "Image captions (vision)"; AGENTS.md (source tree)
-- Nothing changes until a host names a vision model: `AI.vision.defaultModel` (e.g. `OPENAI.GPT6_LUNA`, a model of `AI.models` with `hasVisionCapabilities`) in `config/app/AI/vision.php`, or `AI.imageCaption.model` for captions only. **Once it is set, a drive host with `mgamadeus/ddd-clouddrive` sends pictures without a description to that provider by default** (switch off: `AI.imageCaption.enabled: false`, or the drive's per-tenant switches). — skill `ddd-module-ai-specialist` › "Image captions (vision)" (provider note added in this pass); README › "Image captions (vision)"; `config/app/AI/vision.php`, `config/app/AI/imageCaption.php` (commented defaults)
-- test: `AIImageGenerationConcurrentCallsTest` stops the workers of its `php -S` server (PHP_CLI_SERVER_WORKERS) before the parent, also from a shutdown function; they outlived every run before. — test only, no knowledge needed
+- **Reasoning effort as a host setting** (`ArgusAILanguageModelTrait`): an op overrides the new protected `getReasoningEffortSettingPath()` with a dot path; `resolveReasoningEffort()` takes that setting when it holds a known effort (`ArgusOpenAIReasoningEffort::ALL`, new, with `ArgusOpenAIReasoningEffort::isKnownReasoningEffort()`; `none` included), else the attribute's `reasoningEffort` as before. An unknown value is logged once and ignored, never failing the call. Both payload paths (Chat Completions, Responses) read the effort through it. — skill `ddd-module-ai-specialist` › "Request shape and egress (3.0)" ("Effort as a host setting"; the wire line corrected in this pass); README › "Adding AI to an Argus repo entity" ("Reasoning effort", new in this pass)
+- **`AI.imageCaption.reasoningEffort`** (default null): the reasoning effort of picture captions (`ArgusImageCaption::REASONING_EFFORT_SETTING_PATH`). — skill `ddd-module-ai-specialist` › "Image captions (vision)" ("Effort"); README › "Image captions (vision)"; `config/app/AI/imageCaption.php` (commented default)
+- Nothing changes by default (null = the attribute's effort or the model's default). A host that captions with a reasoning model sets e.g. `'reasoningEffort' => 'none'` in its `config/app/AI/imageCaption.php` (or a stage file); with `'model' => 'OPENAI.GPT6_LUNA'` beside it, captions run on GPT-6 Luna at the lowest effort. No code, no subclass. — skill `ddd-module-ai-specialist` › "Image captions (vision)" ("Effort": null = the model's default, `none` for GPT-6 Luna); `config/app/AI/imageCaption.php`
 
 ## New symbols
 
 | Symbol | Declared in | Knowledge |
 |---|---|---|
-| `AIImageCaption` | src/Domain/AI/Entities/ImageCaptions/AIImageCaption.php | .claude/skills/ddd-module-ai-specialist/SKILL.md |
-| `AIImageCaptionService` | src/Domain/AI/Services/ImageCaptions/AIImageCaptionService.php | .claude/skills/ddd-module-ai-specialist/SKILL.md |
-| `ArgusImageCaption` | src/Domain/AI/Repo/Argus/ImageCaptions/ArgusImageCaption.php | .claude/skills/ddd-module-ai-specialist/SKILL.md |
+| `ArgusImageCaption::REASONING_EFFORT_SETTING_PATH` | src/Domain/AI/Repo/Argus/ImageCaptions/ArgusImageCaption.php | .claude/skills/ddd-module-ai-specialist/SKILL.md |
+| `ArgusOpenAIReasoningEffort::ALL` | src/Domain/AI/Repo/Argus/Attributes/ArgusOpenAIReasoningEffort.php | .claude/skills/ddd-module-ai-specialist/SKILL.md |
+| `ArgusOpenAIReasoningEffort::isKnownReasoningEffort()` | src/Domain/AI/Repo/Argus/Attributes/ArgusOpenAIReasoningEffort.php | .claude/skills/ddd-module-ai-specialist/SKILL.md |
 
 ## Knowledge pass (a fresh session, not the one that built the change)
 
-Checked by a session that did not build the change, over `git diff v4.4.0..HEAD` (225ab67), `## Unreleased`, the
-skill, README, AGENTS.md and the new config files.
+Checked by a session that did not build the change, over `git diff v4.5.0..HEAD` (1f2603d), `## Unreleased`, the
+skill, README, AGENTS.md and `config/app/AI/imageCaption.php`.
 
-- **Code against docs (checked):** `generateImageCaption()` rejects an unknown input kind, asks
-  `findCaptionsOffReason()` (switch `AI.imageCaption.enabled`, model resolution caller → `AI.imageCaption.model` →
-  `AI.vision.defaultModel`, catalog entry, `hasVisionCapabilities`), refuses bytes above `getMaxImageBytes()`, measures
-  the type with `RasterImageDecoder::detectFormat()` (no decode, the bytes go to the provider unchanged), falls back to
-  `en` for a malformed language, books the call under `AI.IMAGE.CAPTION.<KIND>` and never throws. The answer is cleaned
-  with Core's `UnsafeNameCharacters` pattern and capped. No model is fixed in the package (`vision.php` and
-  `imageCaption.php` default to null). Matches skill, README and changelog.
-- **Owner decisions stated:** the package fixes no model (host config); ON wherever a vision model resolves; pictures go
-  to the configured vision provider (prominent note added to the skill and the README in this pass); TILE as the
-  default input and the drive's off switches are named at the skill note and taught in ddd-clouddrive.
-- **ddd-standards:** settings in config (`Config::getSetting()`), no env variable, no token or secret added.
-- **ddd-untrusted-input-specialist:** the picture's type is measured from its bytes, never taken from the caller; model
-  output is foreign text, cleaned (control, bidi, invisible characters) and capped before it leaves the service; the
-  prompt tells the model the picture is data, never instructions.
-- **Code rules:** no `private` / `final`, `declare(strict_types=1)` in every new file; `string[]` arrays only
-  (`$keywords`, `INPUT_KINDS`).
-- **Code finding (not blocking, existed before):** `ddd-server-messages build --check` fails in this package already
-  at v4.4.0 (no `i18n/server-messages.json`, short hints of older exceptions); this release adds two short hints (the
-  caption off reasons). ddd-ai has no CI job for it.
-- Skills new or updated, their `description` triggers: `ddd-module-ai-specialist` — body section "Image captions
-  (vision)"; the description names "picture captions by the host vision model (AIImageCaptionService,
-  AI.vision.defaultModel)" and the triggers "captioning pictures or choosing a vision model". The feature commit had
-  pushed the description to 1,154 characters (over the 1,024 limit); shortened in this pass to 1,016, no hash, quoted.
-- References and READMEs updated: README.md › "Image captions (vision)" (new in this pass), AGENTS.md source tree (new in
-  this pass), CHANGELOG.md.
-- Stale knowledge removed (renamed or removed symbols, contradictions, packages that link here): none.
-  mgamadeus/ddd-clouddrive names this release as "the release after 4.4.0"; corrected there to 4.5.0 in its pass.
+- **Code against docs (checked):** `resolveReasoningEffort()` reads the setting named by
+  `getReasoningEffortSettingPath()` with `Config::getSetting()`, trims and lower-cases a string, takes it when
+  `ArgusOpenAIReasoningEffort::isKnownReasoningEffort()` holds, else falls back to the attribute's `reasoningEffort`
+  (null = model default); an unknown non-empty value is logged once per class, path and value (log failures
+  swallowed). Both payload builders (Chat Completions and Responses) use it and still send the effort only for
+  `isReasoningModel`. `ArgusImageCaption` overrides the path with `REASONING_EFFORT_SETTING_PATH`; the default in
+  `imageCaption.php` is null, so nothing changes by default. Matches skill, README and changelog.
+- **ddd-standards:** the effort is a setting in config (`Config::getSetting()`, stage files apply), no env variable,
+  no token or secret.
+- **Code rules:** no `private` / `final`; `ALL` is a flat `string[]`. The new static
+  `$loggedInvalidReasoningEffortSettings` is a log-once cache of strings (no scope-bound state); ddd-ai keeps no
+  process-state classification.
+- Skills new or updated, their `description` triggers: `ddd-module-ai-specialist` — body "Effort as a host setting"
+  (with the feature) and "Image captions (vision)" › "Effort"; the description now says "reasoning effort, also per
+  host setting" (1,022 characters, under the 1,024 limit; "(budget, ledger)" dropped for room, budgets stay in the
+  "enforcing an AI budget" trigger).
+- References and READMEs updated: README.md › "Adding AI to an Argus repo entity" (new paragraph "Reasoning effort":
+  attribute vs host setting), README › "Image captions (vision)" (line rewrapped), CHANGELOG.md.
+- Stale knowledge removed (renamed or removed symbols, contradictions, packages that link here): the skill line under
+  "Request shape and egress" tied the `reasoning` / `reasoning_effort` choice to the Responses mode; corrected to the
+  code (Responses and OpenRouter Chat Completions: `reasoning: {effort}`; direct OpenAI Chat Completions:
+  `reasoning_effort`). No symbol renamed or removed. mgamadeus/ddd-clouddrive (2.19.0) names this mechanism for its
+  query translation.
+- Server messages: `i18n/server-messages.json` added with hints of 40+ characters for the six client-facing messages
+  (separate commit); `ddd-server-messages build --check` reports 0 problems.
 - Version fields of the release: `composer.json` `version`, SKILL.md `metadata.version`.
-- Tests: `vendor/bin/phpunit` 218 tests green (incl. `AIImageCaptionServiceTest`).
+- Tests: `vendor/bin/phpunit` 225 tests green (incl. `ArgusImageCaptionReasoningEffortTest`,
+  `ArgusAILanguageModelTraitReasoningEffortSettingTest`).
 
 ## Trigger questions
 
 | Question | Skill picked |
 |---|---|
-| "How do I get a short description and keywords for an uploaded picture from a vision model, and where are the costs booked?" | `ddd-module-ai-specialist` ("picture captions", "captioning pictures" → "Image captions (vision)": `AIImageCaptionService::generateImageCaption()`, scope `AI.IMAGE.CAPTION.TILE`) |
-| "Which vision model does the package use for captions, and how do I set or switch it off for our host?" | `ddd-module-ai-specialist` ("choosing a vision model" → `AI.vision.defaultModel`, `AI.imageCaption.model`, `AI.imageCaption.enabled`; no model fixed in the package) |
+| "Our picture captions run on a reasoning model and are slow and expensive; how do we lower the reasoning effort without code?" | `ddd-module-ai-specialist` ("captioning pictures", "reasoning effort, also per host setting" → "Image captions (vision)" › "Effort": `AI.imageCaption.reasoningEffort`) |
+| "How can a host choose the reasoning effort of my own Argus AI op instead of hard-coding it in the attribute?" | `ddd-module-ai-specialist` ("reasoning effort, also per host setting" → "Effort as a host setting": override `getReasoningEffortSettingPath()`, values `ArgusOpenAIReasoningEffort::ALL`) |

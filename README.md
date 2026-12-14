@@ -85,8 +85,8 @@ usage scope `AI.SEARCH.RERANK.RELEVANCE`). Details: skill `ddd-module-ai-special
 `ArgusImageCaption` (prompt `AI.Images.Caption`, usage scope `AI.IMAGE.CAPTION.TILE` / `AI.IMAGE.CAPTION.PREVIEW`).
 The package fixes no model: the caller's, else `AI.imageCaption.model`, else the host's general vision model
 `AI.vision.defaultModel` (`config/app/AI/vision.php`, null by default); none = no caption, the result names the
-setting. The reasoning effort is `AI.imageCaption.reasoningEffort` (`none` … `xhigh`; null = the model's default). The bytes' type is measured (JPEG, PNG, GIF, WebP), larger than `AI.imageCaption.maxImageBytes` (8 MB) is
-refused, the model's answer is cleaned and capped; the call never throws. Details: skill `ddd-module-ai-specialist` ›
+setting. The reasoning effort is `AI.imageCaption.reasoningEffort` (`none` … `xhigh`; null = the model's default).
+The bytes' type is measured (JPEG, PNG, GIF, WebP), larger than `AI.imageCaption.maxImageBytes` (8 MB) is refused, the model's answer is cleaned and capped; the call never throws. Details: skill `ddd-module-ai-specialist` ›
 "Image captions (vision)".
 
 ## Service registration
@@ -147,6 +147,12 @@ class ArgusMyAIEntity extends MyEntity
     }
 }
 ```
+
+**Reasoning effort:** `#[ArgusLanguageModel(reasoningEffort: ArgusOpenAIReasoningEffort::LOW)]` fixes it in code. To let
+the host choose it, override the protected `getReasoningEffortSettingPath()` with a dot path (e.g.
+`'My.Feature.reasoningEffort'`) and ship that key with a null default in your config: `resolveReasoningEffort()` takes
+the setting when it holds one of `ArgusOpenAIReasoningEffort::ALL` (`none` … `xhigh`), else the attribute's value; an
+unknown value is logged once and ignored. The effort is sent only to a model with `isReasoningModel`.
 
 ### Supported vendors
 

@@ -1,6 +1,6 @@
 ---
 name: ddd-module-ai-specialist
-description: "AI models, prompts, costs, Argus AI of ddd-ai: the catalog (config/app/AI/models.php: openRouterExternalId, prices, speed, benchmarks, agentEligible/agentTier, supportsFastMode), AIModelsService lookup, scope selection, AIPrompt templates, project overrides, cost estimates, gate and usage-recorder services (budget, ledger), request shapes (Responses API, reasoning effort, provider routing, fast tier, 503 fallback, egress), image generation (AIImageGenerationService), embeddings, passage rerank (AIPassageRerankService), picture captions by the host vision model (AIImageCaptionService, AI.vision.defaultModel), batch endpoints, decision models, usage envelopes, compaction threshold, tier-picks CLI. Use when adding LLM, image or embedding features, generating/editing images, enforcing an AI budget, recording AI costs, grouping AI calls of a job, reranking search hits, captioning pictures or choosing a vision model, adding or repricing a model, picking a model per scope, managing prompts, estimating costs."
+description: "AI models, prompts, costs, Argus AI of ddd-ai: the catalog (config/app/AI/models.php: openRouterExternalId, prices, speed, benchmarks, agentEligible/agentTier, supportsFastMode), AIModelsService lookup, scope selection, AIPrompt templates, project overrides, cost estimates, gate and usage-recorder services, request shapes (Responses API, reasoning effort, also per host setting, provider routing, fast tier, 503 fallback, egress), image generation (AIImageGenerationService), embeddings, passage rerank (AIPassageRerankService), picture captions by the host vision model (AIImageCaptionService, AI.vision.defaultModel), batch endpoints, decision models, usage envelopes, compaction threshold, tier-picks CLI. Use when adding LLM, image or embedding features, generating/editing images, enforcing an AI budget, recording AI costs, grouping AI calls of a job, reranking search hits, captioning pictures or choosing a vision model, adding or repricing a model, picking a model per scope, managing prompts, estimating costs."
 metadata:
   author: mgamadeus
   version: "4.5.0"
@@ -380,8 +380,9 @@ answer, `isOpenAIResponsesAnswer()`; null falls through to the Chat and Gemini r
 - A Gemini model gets the Gemini-native body only towards a non-OpenRouter endpoint.
 - A declared `systemPromptName` puts the system prompt in the `system` role; the task prompt then leads the user
   content and string user content is wrapped in `<user-data>…</user-data>`.
-- `apiMode: ArgusOpenAIApiMode::RESPONSES` builds an OpenAI Responses payload; `reasoningEffort` becomes
-  `reasoning: {effort}` towards OpenRouter, `reasoning_effort` towards OpenAI directly.
+- `apiMode: ArgusOpenAIApiMode::RESPONSES` builds an OpenAI Responses payload. The effort (`resolveReasoningEffort()`,
+  below) goes as `reasoning: {effort}` in a Responses payload and in Chat Completions towards OpenRouter, as
+  `reasoning_effort` in Chat Completions towards OpenAI directly.
 - **Effort as a host setting:** an op whose effort a host should choose overrides
   `getReasoningEffortSettingPath()` (protected, default null) with a dot path; `resolveReasoningEffort()` then takes
   that setting (`Config::getSetting()`, app config and stage files over the package default) when it holds one of
