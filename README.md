@@ -85,7 +85,7 @@ usage scope `AI.SEARCH.RERANK.RELEVANCE`). Details: skill `ddd-module-ai-special
 `ArgusImageCaption` (prompt `AI.Images.Caption`, usage scope `AI.IMAGE.CAPTION.TILE` / `AI.IMAGE.CAPTION.PREVIEW`).
 The package fixes no model: the caller's, else `AI.imageCaption.model`, else the host's general vision model
 `AI.vision.defaultModel` (`config/app/AI/vision.php`, null by default); none = no caption, the result names the
-setting. The bytes' type is measured (JPEG, PNG, GIF, WebP), larger than `AI.imageCaption.maxImageBytes` (8 MB) is
+setting. The reasoning effort is `AI.imageCaption.reasoningEffort` (`none` … `xhigh`; null = the model's default). The bytes' type is measured (JPEG, PNG, GIF, WebP), larger than `AI.imageCaption.maxImageBytes` (8 MB) is
 refused, the model's answer is cleaned and capped; the call never throws. Details: skill `ddd-module-ai-specialist` ›
 "Image captions (vision)".
 

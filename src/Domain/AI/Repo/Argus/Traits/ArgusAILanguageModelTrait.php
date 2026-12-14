@@ -15,6 +15,7 @@ use DDD\Domain\AI\Entities\Prompts\AIPrompt;
 use DDD\Domain\AI\Exceptions\AiBudgetExceededException;
 use DDD\Domain\AI\Repo\Argus\Attributes\ArgusLanguageModel;
 use DDD\Domain\AI\Repo\Argus\Attributes\ArgusOpenAIApiMode;
+use DDD\Domain\AI\Repo\Argus\Attributes\ArgusOpenAIReasoningEffort;
 use DDD\Domain\AI\Services\AIModelCallGateService;
 use DDD\Domain\AI\Services\AIModelCallUsageRecorderService;
 use DDD\Domain\AI\Services\AIModelsService;
@@ -183,6 +184,9 @@ trait ArgusAILanguageModelTrait
      * (`AIModel::$providerFilters`), not here.
      */
     protected static ?array $providerOrderOverrideStatic = null;
+
+    /** @var bool[] Reasoning-effort settings with an unknown value already logged, by class, path and value */
+    protected static array $loggedInvalidReasoningEffortSettings = [];
 
     /**
      * Pins (or clears, with null) the OpenRouter `provider.order` for every egress of this class in THIS process.
@@ -417,6 +421,64 @@ trait ArgusAILanguageModelTrait
             return $argusLanguageModelInstance->temperature;
         }
         return $this->temperature;
+    }
+
+    /**
+     * The dot path of a setting that overrides the attribute's `reasoningEffort` for this op (read with
+     * `Config::getSetting()`, e.g. `AI.imageCaption.reasoningEffort`); null = no setting, the attribute decides. A using
+     * class overrides it to make its effort a host setting.
+     */
+    protected function getReasoningEffortSettingPath(): ?string
+    {
+        return null;
+    }
+
+    /**
+     * The reasoning effort of this call: the setting named by {@see getReasoningEffortSettingPath()} when it holds a
+     * known effort ({@see ArgusOpenAIReasoningEffort::ALL}, `none` included), else the attribute's `reasoningEffort`,
+     * else null (the model's default). A setting with an unknown value is logged once per class, path and value and
+     * ignored: it never fails the call. The payload sends the effort only for a reasoning model
+     * (`AIModel::$isReasoningModel`), on the wires that know one (OpenAI Responses, direct OpenAI Chat Completions,
+     * OpenRouter's unified `reasoning`).
+     *
+     * @throws ReflectionException
+     */
+    protected function resolveReasoningEffort(?ArgusLanguageModel $argusLanguageModel = null): ?string
+    {
+        $argusLanguageModel ??= $this->getArgusLanguageModelInstance();
+        $reasoningEffortSettingPath = $this->getReasoningEffortSettingPath();
+        if ($reasoningEffortSettingPath !== null && $reasoningEffortSettingPath !== '') {
+            $reasoningEffortSetting = Config::getSetting($reasoningEffortSettingPath);
+            $normalizedReasoningEffortSetting = is_string($reasoningEffortSetting) ? strtolower(trim($reasoningEffortSetting)) : $reasoningEffortSetting;
+            if (ArgusOpenAIReasoningEffort::isKnownReasoningEffort($normalizedReasoningEffortSetting)) {
+                return $normalizedReasoningEffortSetting;
+            }
+            if ($normalizedReasoningEffortSetting !== null && $normalizedReasoningEffortSetting !== '') {
+                $this->logInvalidReasoningEffortSettingOnce($reasoningEffortSettingPath, $reasoningEffortSetting);
+            }
+        }
+        return $argusLanguageModel?->reasoningEffort;
+    }
+
+    /** Logs a reasoning-effort setting with an unknown value once per class, path and value; never throws */
+    protected function logInvalidReasoningEffortSettingOnce(string $reasoningEffortSettingPath, mixed $reasoningEffortSetting): void
+    {
+        $encodedReasoningEffortSetting = (string)json_encode($reasoningEffortSetting);
+        $logKey = static::class . '|' . $reasoningEffortSettingPath . '|' . $encodedReasoningEffortSetting;
+        if (isset(static::$loggedInvalidReasoningEffortSettings[$logKey])) {
+            return;
+        }
+        static::$loggedInvalidReasoningEffortSettings[$logKey] = true;
+        try {
+            DDDService::instance()->getLogger()->warning(
+                'Unknown reasoning effort ' . mb_substr($encodedReasoningEffortSetting, 0, 100) . ' in the setting '
+                . $reasoningEffortSettingPath . ' is ignored (known: ' . implode(', ', ArgusOpenAIReasoningEffort::ALL)
+                . '); the attribute\'s effort or the model default applies',
+                ['class' => static::class, 'settingPath' => $reasoningEffortSettingPath]
+            );
+        } catch (Throwable) {
+            // logging must never fail the model call
+        }
     }
 
     /**
@@ -1216,13 +1278,14 @@ trait ArgusAILanguageModelTrait
             }
         }
 
-        if ($argusLanguageModel?->reasoningEffort !== null && $aiModel->isReasoningModel) {
+        $reasoningEffort = $this->resolveReasoningEffort($argusLanguageModel);
+        if ($reasoningEffort !== null && $aiModel->isReasoningModel) {
             // OpenRouter wants the unified `reasoning: {effort}` (it maps the effort onto every vendor's own reasoning
             // setting); direct OpenAI Chat Completions wants the native `reasoning_effort`.
             if ($this->loadEndpointTargetsOpenRouter()) {
-                $return['body']['reasoning'] = ['effort' => $argusLanguageModel->reasoningEffort];
+                $return['body']['reasoning'] = ['effort' => $reasoningEffort];
             } elseif ($aiModel->vendor === AIModel::VENDOR_OPENAI) {
-                $return['body']['reasoning_effort'] = $argusLanguageModel->reasoningEffort;
+                $return['body']['reasoning_effort'] = $reasoningEffort;
             }
         }
 
@@ -1999,8 +2062,9 @@ trait ArgusAILanguageModelTrait
             $body['tools'] = $tools;
         }
 
-        if ($argusLanguageModel?->reasoningEffort !== null && $aiModel->isReasoningModel) {
-            $body['reasoning'] = ['effort' => $argusLanguageModel->reasoningEffort];
+        $reasoningEffort = $this->resolveReasoningEffort($argusLanguageModel);
+        if ($reasoningEffort !== null && $aiModel->isReasoningModel) {
+            $body['reasoning'] = ['effort' => $reasoningEffort];
         }
 
         $maxToolCalls = $this->getOpenAIResponsesMaxToolCalls();

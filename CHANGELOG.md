@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Reasoning effort as a host setting** (`ArgusAILanguageModelTrait`): an op overrides the new protected
+  `getReasoningEffortSettingPath()` with a dot path; `resolveReasoningEffort()` takes that setting when it holds a known
+  effort (`ArgusOpenAIReasoningEffort::ALL`, new, with `ArgusOpenAIReasoningEffort::isKnownReasoningEffort()`; `none`
+  included), else the attribute's `reasoningEffort` as before. An unknown value is logged once and ignored, never
+  failing the call. Both payload paths (Chat Completions, Responses) read the effort through it.
+- **`AI.imageCaption.reasoningEffort`** (default null): the reasoning effort of picture captions
+  (`ArgusImageCaption::REASONING_EFFORT_SETTING_PATH`).
+
+### Host / operator
+
+- Nothing changes by default (null = the attribute's effort or the model's default). A host that captions with a
+  reasoning model sets e.g. `'reasoningEffort' => 'none'` in its `config/app/AI/imageCaption.php` (or a stage file);
+  with `'model' => 'OPENAI.GPT6_LUNA'` beside it, captions run on GPT-6 Luna at the lowest effort. No code, no subclass.
+
 ## 4.5.0 (2026-12-13)
 
 ### Added

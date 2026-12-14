@@ -20,7 +20,8 @@ use DDD\Domain\Common\Entities\Accounts\Account;
  * caption; the answer is `{"caption", "keywords", "visibleText", "containsText"}`. Called through
  * {@see \DDD\Domain\AI\Services\ImageCaptions\AIImageCaptionService::generateImageCaption()}, which resolves the model
  * (never fixed here: the caller sets it with {@see useAIModel()}), the usage scope per input kind and the cleaning of the
- * answer. Prompt {@see self::AI_PROMPT_NAME} (`config/app/AI/Prompts/AI/Images/Caption.md`).
+ * answer. Prompt {@see self::AI_PROMPT_NAME} (`config/app/AI/Prompts/AI/Images/Caption.md`). The reasoning effort is the
+ * setting `AI.imageCaption.reasoningEffort` (null = the model's default).
  */
 #[ArgusLoad(
     loadEndpoint: 'POST:https://openrouter.ai/api/v1/chat/completions',
@@ -43,6 +44,9 @@ class ArgusImageCaption extends ValueObject
 
     /** @var string The usage scope of a caption is this prefix plus the input kind (`AI.IMAGE.CAPTION.TILE`) */
     public const string AI_USAGE_SCOPE_PREFIX = 'AI.IMAGE.CAPTION.';
+
+    /** @var string The setting of the reasoning effort of a caption (null = the model's default) */
+    public const string REASONING_EFFORT_SETTING_PATH = 'AI.imageCaption.reasoningEffort';
 
     /** @var string The picture as a data URL (`data:image/webp;base64,…`) */
     public string $imageDataUrl = '';
@@ -75,6 +79,12 @@ class ArgusImageCaption extends ValueObject
     public function useAIModel(AIModel $aiModel): void
     {
         $this->aiModel = $aiModel;
+    }
+
+    /** The effort of a caption is the host's setting {@see self::REASONING_EFFORT_SETTING_PATH} */
+    protected function getReasoningEffortSettingPath(): ?string
+    {
+        return self::REASONING_EFFORT_SETTING_PATH;
     }
 
     public function getAIPromptWithParametersApplied(): AIPrompt

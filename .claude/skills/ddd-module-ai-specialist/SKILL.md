@@ -382,6 +382,14 @@ answer, `isOpenAIResponsesAnswer()`; null falls through to the Chat and Gemini r
   content and string user content is wrapped in `<user-data>…</user-data>`.
 - `apiMode: ArgusOpenAIApiMode::RESPONSES` builds an OpenAI Responses payload; `reasoningEffort` becomes
   `reasoning: {effort}` towards OpenRouter, `reasoning_effort` towards OpenAI directly.
+- **Effort as a host setting:** an op whose effort a host should choose overrides
+  `getReasoningEffortSettingPath()` (protected, default null) with a dot path; `resolveReasoningEffort()` then takes
+  that setting (`Config::getSetting()`, app config and stage files over the package default) when it holds one of
+  `ArgusOpenAIReasoningEffort::ALL` (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`;
+  `ArgusOpenAIReasoningEffort::isKnownReasoningEffort()`), else the attribute's `reasoningEffort`, else none (model
+  default). An unknown value is logged once per class, path and value and ignored; the call never fails over it. The
+  effort is sent only for a model with `isReasoningModel`. Ops with such a setting: `AI.imageCaption.reasoningEffort`
+  (`ArgusImageCaption::REASONING_EFFORT_SETTING_PATH`), the drive's query translation in `mgamadeus/ddd-clouddrive`.
 - `preferredProviders` / `providerPrioritizationStrategy` → the OpenRouter `provider` block; `fastMode: true` sends
   the priority service tier for models with `supportsFastMode`.
 - `fallbackAIModelName`: one retry with that model (same vendor) after a 503.
@@ -448,6 +456,8 @@ if (!$aiImageCaption->isGenerated) { /* $aiImageCaption->failureReason */ }
   `AI.imageCaption.model`, else the host's general vision model `AI.vision.defaultModel` (`config/app/AI/vision.php`,
   null by default). None, a name missing from `AI.models` or a model without `hasVisionCapabilities` = no caption;
   `AIImageCaptionService::findCaptionsOffReason()` names the setting. `AI.imageCaption.enabled` false switches it off.
+- **Effort:** `AI.imageCaption.reasoningEffort` (default null = the model's default; e.g. `none` for GPT-6 Luna, the
+  fastest and cheapest caption), see "Effort as a host setting" above.
 - **Costs per purpose:** the usage scope is `ArgusImageCaption::AI_USAGE_SCOPE_PREFIX` plus the input kind
   (`AI.IMAGE.CAPTION.TILE`, `AI.IMAGE.CAPTION.PREVIEW`); the AI usage logs book model, tokens and cost of each call, and
   the result carries `inputTokens`, `outputTokens`, `costInUSD`. A second look with the larger picture is due when
