@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **GPT-6.1 Terra** (`AIModel::MODEL_OPENAI_GPT6_1_TERRA`): the mid tier of GPT-6.1, below Sol; $1.00/$5.00 per 1M,
+  cached input $0.05, above 272K prompt tokens $2.00/$7.50 (OpenRouter list, checked 2026-12-17). No agent tier, no
+  verified fast tier.
+- **GPT-6 / 6.2 / 6.3 Astra** (`MODEL_OPENAI_GPT6_ASTRA`, `MODEL_OPENAI_GPT6_2_ASTRA`, `MODEL_OPENAI_GPT6_3_ASTRA`):
+  6.3 is the current OpenAI flagship ($8/$40, cached $0.40, above 272K $16/$60, like 6.2); GPT-6 Astra $10/$50. No
+  agent tier (no weighted agentic benchmark catalogued), no verified fast tier.
+- **Jev 1.14 and Jev 1.16** (`MODEL_TYPESAFE_JEV_1_14`, `MODEL_TYPESAFE_JEV_1_16`): decision models with text and
+  image state; Jev 1.16 adds bounding boxes and is booked at $0.021 per 1M input (OpenRouter shows a 50 % discount on
+  the $0.042 of 1.13 / 1.14, no end date published), output free.
+- **`AIModel::DEFAULT_DECISION_MODEL`** = Jev 1.16: the one constant every decision class names. Pinned to the
+  version, never `~typesafe/jev-latest`; it moves only with a release.
+- **Model as a host setting:** `ArgusLanguageModel::$modelNameSettingPath` (new attribute argument, by name):
+  `getAIModel()` takes the catalog model named by that setting ahead of scope, tier and `defaultAIModelName`; an
+  unknown name is logged once and ignored.
+
+### Host / operator
+
+- Nothing changes for an existing call: no class of this package sets `modelNameSettingPath`, and no pin or tier
+  moved. Code that names `MODEL_TYPESAFE_JEV_1_13` keeps running on 1.13; follow the decision model with
+  `AIModel::DEFAULT_DECISION_MODEL` instead.
+- A tool that compares the catalog with OpenRouter's model list reads `/api/v1/models?output_modalities=all`: the
+  plain list omits the decision models (output modality `decisions`).
+
 ## 4.6.0 (2026-12-14)
 
 ### Added

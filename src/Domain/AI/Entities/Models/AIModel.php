@@ -580,6 +580,48 @@ class AIModel extends Entity
      */
     public const string MODEL_OPENAI_GPT6_LUNA = 'OPENAI.GPT6_LUNA';
 
+    /**
+     * @var string OpenAI GPT-6.1 Terra Model
+     * @description Mid tier of the GPT-6.1 family (on OpenRouter since 2026-10-26), priced below GPT-6.1 Sol: everyday
+     *      agentic, coding and writing work, strong on screenshots. Reasoning (effort none…max) + vision, 1.05M
+     *      context, 128K output.
+     * @usage Picked by name; not agent-eligible until a weighted benchmark is catalogued.
+     * @notes $1.00/$5.00 per 1M, cached input $0.05 (OpenRouter = OpenAI list); above 272K prompt tokens
+     *      $2.00/$7.50. Batch half. No verified fast tier.
+     */
+    public const string MODEL_OPENAI_GPT6_1_TERRA = 'OPENAI.GPT6_1_TERRA';
+
+    /**
+     * @var string OpenAI GPT-6 Astra Model
+     * @description Flagship of the GPT-6 family (on OpenRouter since 2026-09-04): demanding end-to-end work, long
+     *      horizons. Superseded by GPT-6.2 Astra and GPT-6.3 Astra; kept so a stored name keeps resolving.
+     * @usage Picked by name; prefer {@see self::MODEL_OPENAI_GPT6_3_ASTRA}.
+     * @notes Reasoning model (always on). $10.00/$50.00 per 1M, cached input $1.00; above 272K prompt tokens
+     *      $20.00/$75.00. Batch half.
+     */
+    public const string MODEL_OPENAI_GPT6_ASTRA = 'OPENAI.GPT6_ASTRA';
+
+    /**
+     * @var string OpenAI GPT-6.2 Astra Model
+     * @description Flagship of the GPT-6.2 family (on OpenRouter since 2026-11-17), above GPT-6.2 Sol. Superseded by
+     *      GPT-6.3 Astra.
+     * @usage Picked by name; prefer {@see self::MODEL_OPENAI_GPT6_3_ASTRA}.
+     * @notes Reasoning model (always on). $8.00/$40.00 per 1M, cached input $0.40; above 272K prompt tokens
+     *      $16.00/$60.00. Batch half.
+     */
+    public const string MODEL_OPENAI_GPT6_2_ASTRA = 'OPENAI.GPT6_2_ASTRA';
+
+    /**
+     * @var string OpenAI GPT-6.3 Astra Model
+     * @description The current OpenAI flagship (on OpenRouter since 2026-12-11): the hardest work — agentic coding,
+     *      frontend and physical engineering, professional work. Reasoning (always on) + vision + audio input, 1.05M
+     *      context, 128K output.
+     * @usage The current Astra, picked by name; not agent-eligible until a weighted benchmark is catalogued.
+     * @notes $8.00/$40.00 per 1M, cached input $0.40 (same as GPT-6.2 Astra); above 272K prompt tokens $16.00/$60.00.
+     *      Batch half. No verified fast tier.
+     */
+    public const string MODEL_OPENAI_GPT6_3_ASTRA = 'OPENAI.GPT6_3_ASTRA';
+
     public const string MODEL_GOOGLE_GEMINI_3_5_FLASH = 'GOOGLE.GEMINI_3_5_FLASH';
 
     /**
@@ -631,6 +673,28 @@ class AIModel extends Entity
      * probabilities may drift between versions.
      */
     public const string MODEL_TYPESAFE_JEV_1_13 = 'TYPESAFE.JEV_1_13';
+
+    /**
+     * @var string TypeSafe Jev 1.14 — System One decision model (on OpenRouter since 2026-10-14), text + image state.
+     * Superseded by Jev 1.16; kept so a stored name keeps resolving.
+     */
+    public const string MODEL_TYPESAFE_JEV_1_14 = 'TYPESAFE.JEV_1_14';
+
+    /**
+     * @var string TypeSafe Jev 1.16 — System One decision model (on OpenRouter since 2026-12-16): text + image state,
+     * adds bounding-box answers. The package's current decision model ({@see self::DEFAULT_DECISION_MODEL}).
+     */
+    public const string MODEL_TYPESAFE_JEV_1_16 = 'TYPESAFE.JEV_1_16';
+
+    /**
+     * @var string The ONE place naming the decision model of the packages: every decision class names it in its
+     * `ArgusLanguageModel` attribute (`defaultAIModelName: AIModel::DEFAULT_DECISION_MODEL`). Pinned to an exact
+     * version, never the floating alias `~typesafe/jev-latest`: a decision model's probabilities may drift between
+     * versions and the thresholds of the decision sites are fitted on one version. It moves only with a release of
+     * this package. A host that runs another decision model sets it as a setting (the class's
+     * `modelNameSettingPath`), not by changing this constant. Not prefixed `MODEL_`: it is no catalog name of its own.
+     */
+    public const string DEFAULT_DECISION_MODEL = self::MODEL_TYPESAFE_JEV_1_16;
 
     /** @var string The type of the Model */
     #[Choice(callback: [self::class, 'getModelTypes'])]

@@ -120,7 +120,9 @@ $model->settings->maxInputTokens;  // 1050000
 - `MODEL_GOOGLE_GEMINI_3_5_FLASH`, `MODEL_ZAI_GLM_5_2`, `MODEL_MINIMAX_M3` -- other tier/scope picks
 - `MODEL_ANTHROPIC_CLAUDE_OPUS_5_5`, `MODEL_ANTHROPIC_CLAUDE_SONNET_5`, `MODEL_ANTHROPIC_CLAUDE_FABLE_5_1` -- the Claude 5 family (2.0.0); Opus 4.8 and Sonnet 4.6 were REMOVED in the same release
 - `MODEL_ANTHROPIC_CLAUDE_SONNET_5_5`, `MODEL_ANTHROPIC_CLAUDE_HAIKU_5_5`, `MODEL_ANTHROPIC_CLAUDE_FABLE_5_2` -- the 5.5 line and Fable 5.2 (3.5.0), no measured speed or benchmark yet. Sonnet 5.5 and Fable 5.2 reject a forced tool choice, Haiku 5.5 accepts it. Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.1 and Fable 5.2 name `agentWireApi: messages`; Sonnet 5 (no mid-conversation tool additions) and Haiku 4.5 (no adaptive thinking) stay on Chat Completions
-- `MODEL_TYPESAFE_JEV_1_13` -- decision model, see below
+- `AIModel::MODEL_OPENAI_GPT6_1_TERRA` -- mid tier of GPT-6.1, below Sol ($1/$5, cached $0.05, above 272K $2/$7.50), no agent tier (picked by name); no fast mode
+- `AIModel::MODEL_OPENAI_GPT6_3_ASTRA` -- the current OpenAI flagship ($8/$40, cached $0.40, above 272K $16/$60), no agent tier (picked by name); `AIModel::MODEL_OPENAI_GPT6_2_ASTRA` (same prices) and `AIModel::MODEL_OPENAI_GPT6_ASTRA` ($10/$50) stay for stored names
+- `AIModel::MODEL_TYPESAFE_JEV_1_16`, `AIModel::MODEL_TYPESAFE_JEV_1_14`, `MODEL_TYPESAFE_JEV_1_13` -- decision models; `AIModel::DEFAULT_DECISION_MODEL` names the current one, see below
 - `MODEL_OPENAI_TEXT_EMBEDDING_3_SMALL` -- Embeddings
 
 **Pinned scope defaults** live in `AIModelsService::SCOPE_PINNED_DEFAULT_MODELS` (`ModelScope::AGENTIC`,
@@ -196,7 +198,7 @@ and say in the comment what replaces it.
 
 ### Decision models — a catalog row that is not a chat model
 
-`MODEL_TYPESAFE_JEV_1_13` (TypeSafe "System One") answers TYPED questions — choice (≤ 255 options), score (2–10
+The Jev models (TypeSafe "System One": 1.16, 1.14, 1.13) answer TYPED questions — choice (≤ 255 options), score (2–10
 levels), noul (yes/no) — with calibrated probabilities and a confidence, in one parallel pass, and produces **no
 text**. It is reachable only through OpenRouter's `POST /api/v1/systemone` route, so a consuming app overrides the
 payload and response protocol methods of the language-model trait in its own Argus repo; the module only carries the
@@ -207,6 +209,24 @@ Such a row is `TYPE_LANGUAGE` (the settings hydrate as `AILanguageModelSetting`,
 `benchmarks`: no agentic benchmark constant applies to a decision model, and a null `agenticScore` is never consulted
 while `agentEligible` is false. Going through the catalog is what makes the call a normal AI op — scope and envelope
 enforced, counted against the account's cap, logged per call, and priced from this row.
+
+**The decision model is ONE constant:** `AIModel::DEFAULT_DECISION_MODEL` (Jev 1.16). Every decision class names it
+(`defaultAIModelName: AIModel::DEFAULT_DECISION_MODEL` — a class constant is a valid attribute argument), never a
+versioned constant of its own. It is an exact version, never the floating alias `~typesafe/jev-latest`: the
+probabilities move between versions and the thresholds of the decision sites are fitted on one version. It moves only
+with a release of this package. Not prefixed `MODEL_`, so `AIModel::getModelNames()` lists no name twice.
+
+**Model as a host setting:** `ArgusLanguageModel::$modelNameSettingPath` (`#[ArgusLanguageModel(modelNameSettingPath: 'My.Feature.model')]`) makes the model of a
+class (or a family of classes sharing one path) a setting: `getAIModel()` takes the catalog model named by
+`Config::getSetting($path)` ahead of the scope, the tier and `defaultAIModelName` (a model set on the instance still
+wins). Null or an empty setting = the attribute's own choice; an unknown name is logged once per class, path and value
+and ignored, never failing the call.
+
+**OpenRouter's model list hides the decision models:** `GET /api/v1/models` lists only text-output models; the Jev
+family (output modality `decisions`) and `openai/gpt-6-luna-decisions` appear only with
+`/api/v1/models?output_modalities=all`. A catalog check or tool that compares the catalog with OpenRouter reads that
+URL. The per-model endpoints API (`app:ai-models:provider-endpoints`) serves them either way. The list names
+`/api/v1/decisions` as the Jev route; the package's decision classes call `/api/v1/systemone`.
 
 **Types:** `TYPE_LANGUAGE`, `TYPE_IMAGE`, `TYPE_AUDIO`, `TYPE_EMBEDDINGS`
 

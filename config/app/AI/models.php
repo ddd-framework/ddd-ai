@@ -1963,6 +1963,167 @@ return [
             ],
         ],
     ],
+    AIModel::MODEL_OPENAI_GPT6_1_TERRA => [
+        // Mid tier of the GPT-6.1 family, priced below GPT-6.1 Sol (OpenRouter: "everyday agentic, coding, and writing
+        // work, particularly strong at understanding screenshots"). OpenRouter (`/api/v1/models`, checked 2026-12-17,
+        // listed since 2026-10-26): 1.05M context, 128K max output, text + image + file in, reasoning optional (effort
+        // none / low / medium / high / xhigh / max, default medium), tools, tool_choice, structured outputs;
+        // $1.00 / $5.00 per 1M, cached input $0.05, cache write $1.25 (1.25x); above 272K prompt tokens $2.00 / $7.50.
+        // `-pro` and `:batch` (half) variants exist and are not catalogued.
+        //
+        // No agentTier and no benchmark: no AGENTIC_WEIGHTS benchmark is catalogued for it, so it is not offered as an
+        // agent model (getAgentEligibleModels() needs one weighted datapoint); picked by name. FAST MODE: not verified,
+        // so no tier field is sent. agentWireApi: catalog default (Chat Completions); OpenRouter lists
+        // chat/completions, responses and messages for it, none verified with a live request.
+        'type' => AIModel::TYPE_LANGUAGE,
+        'vendor' => AIModel::VENDOR_OPENAI,
+        'supportsParallelToolCalls' => true,
+        'supportsForcedToolChoice' => true,
+        'externalId' => 'gpt-6.1-terra',
+        'openRouterExternalId' => 'openai/gpt-6.1-terra',
+        'isReasoningModel' => true,
+        'hasVisionCapabilities' => true,
+        'description' => 'OpenAI GPT-6.1 Terra: the mid tier of the GPT-6.1 family, below GPT-6.1 Sol, for everyday agentic, coding and writing work; strong on screenshots. 1.05M context, 128K output. Text+image, reasoning.',
+        'settings' => [
+            'maxTokens' => 1178000,
+            'maxInputTokens' => 1050000,
+            'maxOutputTokens' => 128000,
+            'maxPracticallyUsableInputTokens' => 525000,
+            'costsPer1000InputTokensInUSD' => 0.001,
+            'costsPer1000OuputTokensInUSD' => 0.005,
+            'costsPer1000CachedInputTokensInUSD' => 0.00005,
+            'inputTierThresholdTokens' => 272000,
+            'costsPer1000InputTokensInUSDAboveThreshold' => 0.002,
+            'costsPer1000OutputTokensInUSDAboveThreshold' => 0.0075,
+            // breakpoint caching like the Sol family: OpenRouter lists a cache write at 1.25x the input rate; the 12h
+            // factor (2.5x) is taken from the family, not listed separately
+            'promptCacheMode' => AIModel::PROMPT_CACHE_MODE_EXPLICIT_BREAKPOINTS,
+            'promptCacheWritePriceMultipliers' => [
+                AIModel::PROMPT_CACHE_WRITE_TTL_DEFAULT => 1.25,
+                AIModel::PROMPT_CACHE_WRITE_TTL_TWELVE_HOURS => 2.5,
+            ],
+        ],
+    ],
+    AIModel::MODEL_OPENAI_GPT6_ASTRA => [
+        // Flagship of the GPT-6 family (OpenRouter `/api/v1/models`, checked 2026-12-17, listed since 2026-09-04):
+        // 1.05M context, 128K max output, text + image + file in, reasoning always on (low … max, default medium),
+        // tools, structured outputs; $10.00 / $50.00 per 1M, cached input $1.00, cache write $12.50 (1.25x); above 272K
+        // prompt tokens $20.00 / $75.00. Superseded by GPT-6.2 Astra and GPT-6.3 Astra (cheaper); kept so a stored
+        // name keeps resolving. `-pro` and `:batch` (half) variants exist and are not catalogued.
+        //
+        // No agentTier and no benchmark: no AGENTIC_WEIGHTS benchmark is catalogued for it, so it is not offered as an
+        // agent model (getAgentEligibleModels() needs one weighted datapoint); picked by name. FAST MODE: not verified,
+        // so no tier field is sent. agentWireApi: catalog default (Chat Completions); OpenRouter lists
+        // chat/completions, responses and messages for it, none verified with a live request.
+        'type' => AIModel::TYPE_LANGUAGE,
+        'vendor' => AIModel::VENDOR_OPENAI,
+        'supportsParallelToolCalls' => true,
+        'supportsForcedToolChoice' => true,
+        'externalId' => 'gpt-6-astra',
+        'openRouterExternalId' => 'openai/gpt-6-astra',
+        'isReasoningModel' => true,
+        'hasVisionCapabilities' => true,
+        'description' => 'OpenAI GPT-6 Astra: the flagship of the GPT-6 family for demanding end-to-end work — analysis, software engineering, deep research, long horizons. Superseded by GPT-6.3 Astra. 1.05M context, 128K output. Text+image, reasoning.',
+        'settings' => [
+            'maxTokens' => 1178000,
+            'maxInputTokens' => 1050000,
+            'maxOutputTokens' => 128000,
+            'maxPracticallyUsableInputTokens' => 525000,
+            'costsPer1000InputTokensInUSD' => 0.01,
+            'costsPer1000OuputTokensInUSD' => 0.05,
+            'costsPer1000CachedInputTokensInUSD' => 0.001,
+            'inputTierThresholdTokens' => 272000,
+            'costsPer1000InputTokensInUSDAboveThreshold' => 0.02,
+            'costsPer1000OutputTokensInUSDAboveThreshold' => 0.075,
+            // breakpoint caching like the Sol family: OpenRouter lists a cache write at 1.25x the input rate; the 12h
+            // factor (2.5x) is taken from the family, not listed separately
+            'promptCacheMode' => AIModel::PROMPT_CACHE_MODE_EXPLICIT_BREAKPOINTS,
+            'promptCacheWritePriceMultipliers' => [
+                AIModel::PROMPT_CACHE_WRITE_TTL_DEFAULT => 1.25,
+                AIModel::PROMPT_CACHE_WRITE_TTL_TWELVE_HOURS => 2.5,
+            ],
+        ],
+    ],
+    AIModel::MODEL_OPENAI_GPT6_2_ASTRA => [
+        // Flagship of the GPT-6.2 family, above GPT-6.2 Sol (OpenRouter `/api/v1/models`, checked 2026-12-17, listed
+        // since 2026-11-17): 1.05M context, 128K max output, text + image + file in, reasoning always on (low … max),
+        // tools, structured outputs; $8.00 / $40.00 per 1M, cached input $0.40, cache write $10.00 (1.25x); above 272K
+        // prompt tokens $16.00 / $60.00. Superseded by GPT-6.3 Astra (same prices). `-pro` and `:batch` (half)
+        // variants exist and are not catalogued.
+        //
+        // No agentTier and no benchmark: no AGENTIC_WEIGHTS benchmark is catalogued for it, so it is not offered as an
+        // agent model (getAgentEligibleModels() needs one weighted datapoint); picked by name. FAST MODE: not verified,
+        // so no tier field is sent. agentWireApi: catalog default (Chat Completions); OpenRouter lists
+        // chat/completions, responses and messages for it, none verified with a live request.
+        'type' => AIModel::TYPE_LANGUAGE,
+        'vendor' => AIModel::VENDOR_OPENAI,
+        'supportsParallelToolCalls' => true,
+        'supportsForcedToolChoice' => true,
+        'externalId' => 'gpt-6.2-astra',
+        'openRouterExternalId' => 'openai/gpt-6.2-astra',
+        'isReasoningModel' => true,
+        'hasVisionCapabilities' => true,
+        'description' => 'OpenAI GPT-6.2 Astra: the flagship of the GPT-6.2 family for real-world engineering, professional work and research. Superseded by GPT-6.3 Astra. 1.05M context, 128K output. Text+image, reasoning.',
+        'settings' => [
+            'maxTokens' => 1178000,
+            'maxInputTokens' => 1050000,
+            'maxOutputTokens' => 128000,
+            'maxPracticallyUsableInputTokens' => 525000,
+            'costsPer1000InputTokensInUSD' => 0.008,
+            'costsPer1000OuputTokensInUSD' => 0.04,
+            'costsPer1000CachedInputTokensInUSD' => 0.0004,
+            'inputTierThresholdTokens' => 272000,
+            'costsPer1000InputTokensInUSDAboveThreshold' => 0.016,
+            'costsPer1000OutputTokensInUSDAboveThreshold' => 0.06,
+            // breakpoint caching like the Sol family: OpenRouter lists a cache write at 1.25x the input rate; the 12h
+            // factor (2.5x) is taken from the family, not listed separately
+            'promptCacheMode' => AIModel::PROMPT_CACHE_MODE_EXPLICIT_BREAKPOINTS,
+            'promptCacheWritePriceMultipliers' => [
+                AIModel::PROMPT_CACHE_WRITE_TTL_DEFAULT => 1.25,
+                AIModel::PROMPT_CACHE_WRITE_TTL_TWELVE_HOURS => 2.5,
+            ],
+        ],
+    ],
+    AIModel::MODEL_OPENAI_GPT6_3_ASTRA => [
+        // The CURRENT OpenAI flagship, GPT-6.3 series (OpenRouter `/api/v1/models`, checked 2026-12-17, listed since
+        // 2026-12-11): 1.05M context, 128K max output, text + image + file + audio in, reasoning always on (low …
+        // max), tools, structured outputs; $8.00 / $40.00 per 1M, cached input $0.40, cache write $10.00 (1.25x);
+        // above 272K prompt tokens $16.00 / $60.00 — the prices of GPT-6.2 Astra. `-pro` and `:batch` (half) variants
+        // exist and are not catalogued. Audio input is not modelled by the catalog (no flag); text and image are.
+        //
+        // No agentTier and no benchmark: no AGENTIC_WEIGHTS benchmark is catalogued for it, so it is not offered as an
+        // agent model (getAgentEligibleModels() needs one weighted datapoint); picked by name. FAST MODE: not verified,
+        // so no tier field is sent. agentWireApi: catalog default (Chat Completions); OpenRouter lists
+        // chat/completions, responses and messages for it, none verified with a live request.
+        'type' => AIModel::TYPE_LANGUAGE,
+        'vendor' => AIModel::VENDOR_OPENAI,
+        'supportsParallelToolCalls' => true,
+        'supportsForcedToolChoice' => true,
+        'externalId' => 'gpt-6.3-astra',
+        'openRouterExternalId' => 'openai/gpt-6.3-astra',
+        'isReasoningModel' => true,
+        'hasVisionCapabilities' => true,
+        'description' => 'OpenAI GPT-6.3 Astra: the current OpenAI flagship for the hardest work — agentic coding, frontend and physical engineering, professional work. 1.05M context, 128K output. Text+image(+audio) in, reasoning.',
+        'settings' => [
+            'maxTokens' => 1178000,
+            'maxInputTokens' => 1050000,
+            'maxOutputTokens' => 128000,
+            'maxPracticallyUsableInputTokens' => 525000,
+            'costsPer1000InputTokensInUSD' => 0.008,
+            'costsPer1000OuputTokensInUSD' => 0.04,
+            'costsPer1000CachedInputTokensInUSD' => 0.0004,
+            'inputTierThresholdTokens' => 272000,
+            'costsPer1000InputTokensInUSDAboveThreshold' => 0.016,
+            'costsPer1000OutputTokensInUSDAboveThreshold' => 0.06,
+            // breakpoint caching like the Sol family: OpenRouter lists a cache write at 1.25x the input rate; the 12h
+            // factor (2.5x) is taken from the family, not listed separately
+            'promptCacheMode' => AIModel::PROMPT_CACHE_MODE_EXPLICIT_BREAKPOINTS,
+            'promptCacheWritePriceMultipliers' => [
+                AIModel::PROMPT_CACHE_WRITE_TTL_DEFAULT => 1.25,
+                AIModel::PROMPT_CACHE_WRITE_TTL_TWELVE_HOURS => 2.5,
+            ],
+        ],
+    ],
     AIModel::MODEL_GOOGLE_GEMINI_3_5_FLASH => [
         // SUPERSEDED 2026-08-12 by MODEL_GOOGLE_GEMINI_3_6_FLASH, which holds the STANDARD Google slot now. The entry
         // stays (still pinnable via an explicit --model, and every historical eval number in the evaluation sheet
@@ -2226,13 +2387,64 @@ return [
         'openRouterExternalId' => 'typesafe/jev-1.13',
         'isReasoningModel' => false,
         'hasVisionCapabilities' => false,
-        'description' => 'TypeSafe Jev 1.13 — System One decision model: typed choice/score/noul answers with calibrated probabilities instead of text; 32k state budget, text only. Used at turn boundaries for decisions such as the reply language. $0.042/1M input, output free.',
+        'description' => 'TypeSafe Jev 1.13 — System One decision model: typed choice/score/noul answers with calibrated probabilities instead of text; 32k state budget, text only. Superseded by Jev 1.16 (AIModel::DEFAULT_DECISION_MODEL). $0.042/1M input, output free.',
         'settings' => [
             'maxTokens' => 65536,
             'maxInputTokens' => 32768,
             'maxOutputTokens' => 1024,
             'maxPracticallyUsableInputTokens' => 32768,
             'costsPer1000InputTokensInUSD' => 0.000042,
+            'costsPer1000OuputTokensInUSD' => 0.0,
+        ],
+    ],
+    AIModel::MODEL_TYPESAFE_JEV_1_14 => [
+        // A DECISION model like Jev 1.13 (same row shape, same reasons: TYPE_LANGUAGE for the price row, never agent
+        // eligible, no tier/speed/benchmark). OpenRouter (checked 2026-12-17; listed since 2026-10-14, only in
+        // `/api/v1/models?output_modalities=all`, not in the plain list): modality text+image->decisions, context
+        // 262,144, $0.042 per 1M input, output free. Superseded by Jev 1.16; kept so a stored name keeps resolving.
+        // The token budget below is the state budget of the 1.13 row (32k), not the listed context: the decision
+        // sites keep their state small, and a larger budget is not measured.
+        'type' => AIModel::TYPE_LANGUAGE,
+        'vendor' => AIModel::VENDOR_TYPESAFE,
+        'agentEligible' => false,
+        'externalId' => 'jev-1.14',
+        'openRouterExternalId' => 'typesafe/jev-1.14',
+        'isReasoningModel' => false,
+        'hasVisionCapabilities' => true,
+        'description' => 'TypeSafe Jev 1.14 — System One decision model: typed choice/score/noul answers with calibrated probabilities instead of text; text+image state. Superseded by Jev 1.16. $0.042/1M input, output free.',
+        'settings' => [
+            'maxTokens' => 65536,
+            'maxInputTokens' => 32768,
+            'maxOutputTokens' => 1024,
+            'maxPracticallyUsableInputTokens' => 32768,
+            'costsPer1000InputTokensInUSD' => 0.000042,
+            'costsPer1000OuputTokensInUSD' => 0.0,
+        ],
+    ],
+    AIModel::MODEL_TYPESAFE_JEV_1_16 => [
+        // The CURRENT decision model (AIModel::DEFAULT_DECISION_MODEL). OpenRouter (checked 2026-12-17; listed since
+        // 2026-12-16, only in `/api/v1/models?output_modalities=all`, not in the plain list): modality
+        // text+image->decisions, adds bounding-box answers, context 262,144, output free. PRICE: $0.021 per 1M input —
+        // the per-endpoint API (`/api/v1/models/typesafe/jev-1.16/endpoints`) shows it as `discount: 0.5` on the
+        // $0.042 of 1.13 / 1.14. No end date is published, so the catalog books what is charged today; when the
+        // discount ends, set 0.000042. Same row shape as Jev 1.13 (TYPE_LANGUAGE, never agent eligible, no
+        // tier/speed/benchmark) and the same 32k state budget (the listed context is not measured on our sites).
+        // The model list names `/api/v1/decisions` as the endpoint of the whole Jev family; the decision classes call
+        // `/api/v1/systemone` (both routes answer without a key with 401, i.e. both exist).
+        'type' => AIModel::TYPE_LANGUAGE,
+        'vendor' => AIModel::VENDOR_TYPESAFE,
+        'agentEligible' => false,
+        'externalId' => 'jev-1.16',
+        'openRouterExternalId' => 'typesafe/jev-1.16',
+        'isReasoningModel' => false,
+        'hasVisionCapabilities' => true,
+        'description' => 'TypeSafe Jev 1.16 — System One decision model: typed choice/score/noul answers with calibrated probabilities instead of text, plus bounding boxes; text+image state. The package decision model (AIModel::DEFAULT_DECISION_MODEL). $0.021/1M input, output free.',
+        'settings' => [
+            'maxTokens' => 65536,
+            'maxInputTokens' => 32768,
+            'maxOutputTokens' => 1024,
+            'maxPracticallyUsableInputTokens' => 32768,
+            'costsPer1000InputTokensInUSD' => 0.000021,
             'costsPer1000OuputTokensInUSD' => 0.0,
         ],
     ],

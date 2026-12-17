@@ -42,6 +42,13 @@ class ArgusLanguageModel
     /** @var string|null The default AIModel name to use */
     public ?string $defaultAIModelName = '';
 
+    /**
+     * @var string|null A setting path (read with `Config::getSetting()`, e.g. `AI.decisionModel.model`) whose value, a
+     *      catalog model name, replaces {@see $defaultAIModelName} when it names a known model. Null or an empty
+     *      setting = the default name. Makes the model of a class family a host setting without a subclass per class.
+     */
+    public ?string $modelNameSettingPath = null;
+
     /** @var string|null The default AIPrompt name to use */
     public ?string $defaultAIPromptName = '';
 
@@ -205,6 +212,7 @@ class ArgusLanguageModel
         bool $enforceBudget = true,
         ?string $providerPrioritizationStrategy = null,
         bool $fastMode = false,
+        ?string $modelNameSettingPath = null,
     ) {
         $this->defaultAIModelName = $defaultAIModelName;
         $this->defaultAIPromptName = $defaultAIPromptName;
@@ -225,5 +233,6 @@ class ArgusLanguageModel
         $this->enforceBudget = $enforceBudget;
         $this->providerPrioritizationStrategy = $providerPrioritizationStrategy;
         $this->fastMode = $fastMode;
+        $this->modelNameSettingPath = $modelNameSettingPath;
     }
 }

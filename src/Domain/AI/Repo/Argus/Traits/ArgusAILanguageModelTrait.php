@@ -188,6 +188,9 @@ trait ArgusAILanguageModelTrait
     /** @var bool[] Reasoning-effort settings with an unknown value already logged, by class, path and value */
     protected static array $loggedInvalidReasoningEffortSettings = [];
 
+    /** @var bool[] Model-name settings naming no catalog model already logged, by class, path and value */
+    protected static array $loggedUnknownModelNameSettings = [];
+
     /**
      * Pins (or clears, with null) the OpenRouter `provider.order` for every egress of this class in THIS process.
      *
@@ -511,7 +514,8 @@ trait ArgusAILanguageModelTrait
     }
 
     /**
-     * The model of this call. Resolution order: a model already set on the instance; the attribute's `modelScope`
+     * The model of this call. Resolution order: a model already set on the instance; the model named by the
+     * attribute's `modelNameSettingPath` ({@see resolveAIModelFromModelNameSetting()}); the attribute's `modelScope`
      * ({@see AIModelsService::getModelForScope()}); its `preferredModelTier` ({@see AIModelsService::selectModel()});
      * its `defaultAIModelName`. A using class may override it, e.g. to pick a larger model for a longer input.
      *
@@ -528,6 +532,12 @@ trait ArgusAILanguageModelTrait
             return $this->aiModel;
         }
         $argusInstance = $this->getArgusLanguageModelInstance();
+        // a host setting naming a catalog model replaces the attribute's choice (an unknown name is logged and ignored)
+        $settingAIModel = $this->resolveAIModelFromModelNameSetting($argusInstance);
+        if ($settingAIModel !== null) {
+            $this->aiModel = $settingAIModel;
+            return $this->aiModel;
+        }
         // a declared modelScope resolves the task-appropriate model centrally, ahead of the tier and the default name
         if (isset($argusInstance->modelScope)
             && $argusInstance->modelScope !== null
@@ -557,6 +567,56 @@ trait ArgusAILanguageModelTrait
             $this->aiModel = $this->findAIModelByNameOrThrow($this->getArgusLanguageModelInstance()->defaultAIModelName);
         }
         return $this->aiModel;
+    }
+
+    /**
+     * The model named by the setting at the attribute's `modelNameSettingPath` (`Config::getSetting()`), or null: no
+     * path, an empty setting, or a name the catalog does not know. An unknown name is logged once per class, path and
+     * value and ignored (the attribute's own choice applies); it never fails the call.
+     *
+     * @param ArgusLanguageModel|null $argusLanguageModel
+     * @return AIModel|null
+     * @throws BadRequestException
+     * @throws InternalErrorException
+     * @throws InvalidArgumentException
+     * @throws NotFoundException
+     * @throws ReflectionException
+     */
+    protected function resolveAIModelFromModelNameSetting(?ArgusLanguageModel $argusLanguageModel): ?AIModel
+    {
+        $modelNameSettingPath = $argusLanguageModel?->modelNameSettingPath;
+        if ($modelNameSettingPath === null || $modelNameSettingPath === '') {
+            return null;
+        }
+        $modelNameSetting = Config::getSetting($modelNameSettingPath);
+        if (!is_string($modelNameSetting) || trim($modelNameSetting) === '') {
+            return null;
+        }
+        /** @var AIModelsService $aIModelsService */
+        $aIModelsService = DDDService::instance()->getService(AIModelsService::class);
+        $settingAIModel = $aIModelsService->getAIModelByName(trim($modelNameSetting));
+        if ($settingAIModel === null) {
+            $this->logUnknownModelNameSettingOnce($modelNameSettingPath, $modelNameSetting);
+        }
+        return $settingAIModel;
+    }
+
+    /** Logs a model-name setting the catalog does not know once per class, path and value; never throws */
+    protected function logUnknownModelNameSettingOnce(string $modelNameSettingPath, string $modelNameSetting): void
+    {
+        $logKey = static::class . '|' . $modelNameSettingPath . '|' . $modelNameSetting;
+        if (isset(static::$loggedUnknownModelNameSettings[$logKey])) {
+            return;
+        }
+        static::$loggedUnknownModelNameSettings[$logKey] = true;
+        try {
+            DDDService::instance()->getLogger()->warning(
+                'Unknown model ' . mb_substr($modelNameSetting, 0, 100) . ' in the setting ' . $modelNameSettingPath
+                . ' is ignored; the class\'s own model applies',
+                ['class' => static::class, 'settingPath' => $modelNameSettingPath]
+            );
+        } catch (Throwable) {
+        }
     }
 
     /**

@@ -154,6 +154,11 @@ the host choose it, override the protected `getReasoningEffortSettingPath()` wit
 the setting when it holds one of `ArgusOpenAIReasoningEffort::ALL` (`none` … `xhigh`), else the attribute's value; an
 unknown value is logged once and ignored. The effort is sent only to a model with `isReasoningModel`.
 
+**Model as a host setting:** `#[ArgusLanguageModel(defaultAIModelName: …, modelNameSettingPath: 'My.Feature.model')]`
+lets the host name the model in its config: `getAIModel()` takes the catalog model named by that setting ahead of the
+scope, the tier and the default name; null or empty = the attribute's choice, an unknown name is logged once and
+ignored. The decision model of the packages is `AIModel::DEFAULT_DECISION_MODEL` (pinned, moves only with a release).
+
 ### Supported vendors
 
 - **OpenAI** (default) — chat completions, embeddings, audio, image
