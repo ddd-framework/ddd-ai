@@ -199,10 +199,10 @@ and say in the comment what replaces it.
 ### Decision models — a catalog row that is not a chat model
 
 The Jev models (TypeSafe "System One": 1.16, 1.14, 1.13) answer TYPED questions — choice (≤ 255 options), score (2–10
-levels), noul (yes/no) — with calibrated probabilities and a confidence, in one parallel pass, and produces **no
-text**. It is reachable only through OpenRouter's `POST /api/v1/systemone` route, so a consuming app overrides the
+levels), noul (yes/no) — with calibrated probabilities and a confidence, in one parallel pass, and produce **no
+text**. They are reachable only through OpenRouter's `POST /api/v1/systemone` route, so a consuming app overrides the
 payload and response protocol methods of the language-model trait in its own Argus repo; the module only carries the
-catalog row.
+catalog rows.
 
 Such a row is `TYPE_LANGUAGE` (the settings hydrate as `AILanguageModelSetting`, and that price row is what
 `getEstimatedCostsForTokens()` reads), `agentEligible => false`, and carries **no** `agentTier`, `speed` or
@@ -215,6 +215,12 @@ enforced, counted against the account's cap, logged per call, and priced from th
 versioned constant of its own. It is an exact version, never the floating alias `~typesafe/jev-latest`: the
 probabilities move between versions and the thresholds of the decision sites are fitted on one version. It moves only
 with a release of this package. Not prefixed `MODEL_`, so `AIModel::getModelNames()` lists no name twice.
+
+**Prices that are assumptions:** Jev 1.16 is booked at $0.021 per 1M input, the 50 % discount OpenRouter's endpoints
+API shows on the $0.042 of 1.13 / 1.14, with no end date published; when the discount ends, the row goes back to
+0.000042 per 1,000. The GPT-6.1 Terra and GPT-6 / 6.2 / 6.3 Astra rows carry the listed 1.25x cache-write factor and a
+12h factor of 2.5x taken from the Sol family, not listed for them. Both are marked `ASSUMPTION` in
+`config/app/AI/models.php`.
 
 **Model as a host setting:** `ArgusLanguageModel::$modelNameSettingPath` (`#[ArgusLanguageModel(modelNameSettingPath: 'My.Feature.model')]`) makes the model of a
 class (or a family of classes sharing one path) a setting: `getAIModel()` takes the catalog model named by

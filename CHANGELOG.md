@@ -26,6 +26,9 @@
   `AIModel::DEFAULT_DECISION_MODEL` instead.
 - A tool that compares the catalog with OpenRouter's model list reads `/api/v1/models?output_modalities=all`: the
   plain list omits the decision models (output modality `decisions`).
+- Two prices are assumptions, marked `ASSUMPTION` in `config/app/AI/models.php`: the Jev 1.16 discount (no end date
+  published; back to $0.042 when it ends) and the 12h cache-write factor 2.5x of the new GPT-6.x rows (taken from the
+  Sol family, not listed for them).
 
 ## 4.6.0 (2026-12-14)
 

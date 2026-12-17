@@ -670,7 +670,8 @@ class AIModel extends Entity
     /**
      * @var string TypeSafe Jev 1.13 — a System One DECISION model (choice/score/noul with probabilities, never text),
      * served by OpenRouter's `/api/v1/systemone` route. Pinned to the exact version on purpose: a decision model's
-     * probabilities may drift between versions.
+     * probabilities may drift between versions. Superseded by Jev 1.16 ({@see self::DEFAULT_DECISION_MODEL}); kept so a
+     * stored name keeps resolving.
      */
     public const string MODEL_TYPESAFE_JEV_1_13 = 'TYPESAFE.JEV_1_13';
 

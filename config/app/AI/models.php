@@ -1995,8 +1995,9 @@ return [
             'inputTierThresholdTokens' => 272000,
             'costsPer1000InputTokensInUSDAboveThreshold' => 0.002,
             'costsPer1000OutputTokensInUSDAboveThreshold' => 0.0075,
-            // breakpoint caching like the Sol family: OpenRouter lists a cache write at 1.25x the input rate; the 12h
-            // factor (2.5x) is taken from the family, not listed separately
+            // breakpoint caching like the Sol family: OpenRouter lists a cache write at 1.25x the input rate.
+            // ASSUMPTION: the 12h factor (2.5x) is taken from the Sol family, not listed for this model; correct it
+            // when OpenRouter or OpenAI lists one
             'promptCacheMode' => AIModel::PROMPT_CACHE_MODE_EXPLICIT_BREAKPOINTS,
             'promptCacheWritePriceMultipliers' => [
                 AIModel::PROMPT_CACHE_WRITE_TTL_DEFAULT => 1.25,
@@ -2035,8 +2036,9 @@ return [
             'inputTierThresholdTokens' => 272000,
             'costsPer1000InputTokensInUSDAboveThreshold' => 0.02,
             'costsPer1000OutputTokensInUSDAboveThreshold' => 0.075,
-            // breakpoint caching like the Sol family: OpenRouter lists a cache write at 1.25x the input rate; the 12h
-            // factor (2.5x) is taken from the family, not listed separately
+            // breakpoint caching like the Sol family: OpenRouter lists a cache write at 1.25x the input rate.
+            // ASSUMPTION: the 12h factor (2.5x) is taken from the Sol family, not listed for this model; correct it
+            // when OpenRouter or OpenAI lists one
             'promptCacheMode' => AIModel::PROMPT_CACHE_MODE_EXPLICIT_BREAKPOINTS,
             'promptCacheWritePriceMultipliers' => [
                 AIModel::PROMPT_CACHE_WRITE_TTL_DEFAULT => 1.25,
@@ -2075,8 +2077,9 @@ return [
             'inputTierThresholdTokens' => 272000,
             'costsPer1000InputTokensInUSDAboveThreshold' => 0.016,
             'costsPer1000OutputTokensInUSDAboveThreshold' => 0.06,
-            // breakpoint caching like the Sol family: OpenRouter lists a cache write at 1.25x the input rate; the 12h
-            // factor (2.5x) is taken from the family, not listed separately
+            // breakpoint caching like the Sol family: OpenRouter lists a cache write at 1.25x the input rate.
+            // ASSUMPTION: the 12h factor (2.5x) is taken from the Sol family, not listed for this model; correct it
+            // when OpenRouter or OpenAI lists one
             'promptCacheMode' => AIModel::PROMPT_CACHE_MODE_EXPLICIT_BREAKPOINTS,
             'promptCacheWritePriceMultipliers' => [
                 AIModel::PROMPT_CACHE_WRITE_TTL_DEFAULT => 1.25,
@@ -2115,8 +2118,9 @@ return [
             'inputTierThresholdTokens' => 272000,
             'costsPer1000InputTokensInUSDAboveThreshold' => 0.016,
             'costsPer1000OutputTokensInUSDAboveThreshold' => 0.06,
-            // breakpoint caching like the Sol family: OpenRouter lists a cache write at 1.25x the input rate; the 12h
-            // factor (2.5x) is taken from the family, not listed separately
+            // breakpoint caching like the Sol family: OpenRouter lists a cache write at 1.25x the input rate.
+            // ASSUMPTION: the 12h factor (2.5x) is taken from the Sol family, not listed for this model; correct it
+            // when OpenRouter or OpenAI lists one
             'promptCacheMode' => AIModel::PROMPT_CACHE_MODE_EXPLICIT_BREAKPOINTS,
             'promptCacheWritePriceMultipliers' => [
                 AIModel::PROMPT_CACHE_WRITE_TTL_DEFAULT => 1.25,
@@ -2426,8 +2430,8 @@ return [
         // 2026-12-16, only in `/api/v1/models?output_modalities=all`, not in the plain list): modality
         // text+image->decisions, adds bounding-box answers, context 262,144, output free. PRICE: $0.021 per 1M input —
         // the per-endpoint API (`/api/v1/models/typesafe/jev-1.16/endpoints`) shows it as `discount: 0.5` on the
-        // $0.042 of 1.13 / 1.14. No end date is published, so the catalog books what is charged today; when the
-        // discount ends, set 0.000042. Same row shape as Jev 1.13 (TYPE_LANGUAGE, never agent eligible, no
+        // $0.042 of 1.13 / 1.14. ASSUMPTION: the discount lasts; no end date is published, so the catalog books what is
+        // charged today. When the discount ends (the endpoints API shows no `discount`), set 0.000042. Same row shape as Jev 1.13 (TYPE_LANGUAGE, never agent eligible, no
         // tier/speed/benchmark) and the same 32k state budget (the listed context is not measured on our sites).
         // The model list names `/api/v1/decisions` as the endpoint of the whole Jev family; the decision classes call
         // `/api/v1/systemone` (both routes answer without a key with 401, i.e. both exist).
