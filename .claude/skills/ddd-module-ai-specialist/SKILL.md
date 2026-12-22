@@ -3,7 +3,7 @@ name: ddd-module-ai-specialist
 description: "AI models, prompts, costs, Argus AI of ddd-ai: the catalog (config/app/AI/models.php: openRouterExternalId, prices, speed, benchmarks, agentEligible/agentTier, supportsFastMode), AIModelsService lookup, scope selection, AIPrompt templates, project overrides, cost estimates, gate and usage-recorder services, request shapes (Responses API, reasoning effort, also per host setting, provider routing, fast tier, 503 fallback, egress), image generation (AIImageGenerationService), embeddings, passage rerank (AIPassageRerankService), picture captions by the host vision model (AIImageCaptionService, AI.vision.defaultModel), batch endpoints, decision models, usage envelopes, compaction threshold, tier-picks CLI. Use when adding LLM, image or embedding features, generating/editing images, enforcing an AI budget, recording AI costs, grouping AI calls of a job, reranking search hits, captioning pictures or choosing a vision model, adding or repricing a model, picking a model per scope, managing prompts, estimating costs."
 metadata:
   author: mgamadeus
-  version: "4.7.0"
+  version: "4.7.1"
   module: mgamadeus/ddd-ai
 ---
 
@@ -467,8 +467,9 @@ foreach ($rankedIndices as $passageIndex) { /* $candidates[$passageIndex] … */
 - The catalog entry of gpt-oss-120b ignores the OpenRouter providers `google-vertex` and `google-ai-studio`
   (`providerFilters`): they cut the last token of a JSON answer while reporting `finish_reason` "stop". An answer
   without a ranking is logged as a warning (`ArgusPassageRerank::UNRANKED_ANSWER_LOG_MESSAGE`; context: `reason` =
-  `cut` / `unparseable` / `empty`, `finishReason`, `nativeFinishReason`, `provider`, `model`, `inputTokens`,
-  `outputTokens`, `reasoningTokens`, `candidateCount`, `answerStart` = the first 200 characters); a subclass captures
+  `cut` / `unparseable` / `empty` (`ArgusPassageRerank::UNRANKED_ANSWER_REASON_CUT`, `ArgusPassageRerank::UNRANKED_ANSWER_REASON_UNPARSEABLE`,
+  `ArgusPassageRerank::UNRANKED_ANSWER_REASON_EMPTY`), `finishReason`, `nativeFinishReason`, `provider`, `model`, `inputTokens`,
+  `outputTokens`, `reasoningTokens`, `candidateCount`, `answerStart` = the first `ArgusPassageRerank::UNRANKED_ANSWER_LOGGED_CHARACTERS` (200) characters); a subclass captures
   it through `writeUnrankedAnswerWarning()`.
 - Override points (subclass in `App\Domain\AI\Services\Texts\Rerank`): `createPassageRerank()` (the op, e.g. another
   model), `buildSentPassageTexts()`, `getRerankVerdictCache()`. An application changes the prompt with its own
