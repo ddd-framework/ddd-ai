@@ -96,6 +96,13 @@ Response formats: `RESPONSE_FORMAT_DEFAULT` (free text), `RESPONSE_FORMAT_JSON_O
 
 **`preferredProviders`** (OpenRouter only): Ordered list of provider slugs to prefer (e.g. `['groq', 'cerebras']`). Translated into the OpenRouter `provider.order` body parameter with `allow_fallbacks: true`. Has no effect when the load endpoint targets OpenAI directly.
 
+**Catalog `providerFilters`** (per model in `config/app/AI/models.php`, value object `AIModelProviderFilters`: `order`,
+`ignore`, `allowFallbacks`, `only`, `dataCollection`, `requireParameters`, `quantizations`) are merged into the same
+`provider` block: beside the `sort` of `providerPrioritizationStrategy`, and `preferredProviders` still sets `order`
+when the filter sets none; a console order pin replaces them. Catalog entries with filters: Qwen3-235B-Instruct and
+gpt-oss-120b ignore `google-vertex` / `google-ai-studio`, Kimi K3.1 Pro is pinned to US/EU hosts. A host overrides the
+block of one model in its own `models.php`.
+
 ## AIModel (60+ Models)
 
 ```php
@@ -457,6 +464,12 @@ foreach ($rankedIndices as $passageIndex) { /* $candidates[$passageIndex] … */
   (`AI.SEARCH.RERANK.RELEVANCE`). The passages are labelled `c0`, `c1`, … (a bare number lets a cheap model fuse
   indices); the answer is `{"ranking": ["c2","c0"]}`. Without an open usage envelope a host gate may refuse the call;
   the rerank then keeps the input order.
+- The catalog entry of gpt-oss-120b ignores the OpenRouter providers `google-vertex` and `google-ai-studio`
+  (`providerFilters`): they cut the last token of a JSON answer while reporting `finish_reason` "stop". An answer
+  without a ranking is logged as a warning (`ArgusPassageRerank::UNRANKED_ANSWER_LOG_MESSAGE`; context: `reason` =
+  `cut` / `unparseable` / `empty`, `finishReason`, `nativeFinishReason`, `provider`, `model`, `inputTokens`,
+  `outputTokens`, `reasoningTokens`, `candidateCount`, `answerStart` = the first 200 characters); a subclass captures
+  it through `writeUnrankedAnswerWarning()`.
 - Override points (subclass in `App\Domain\AI\Services\Texts\Rerank`): `createPassageRerank()` (the op, e.g. another
   model), `buildSentPassageTexts()`, `getRerankVerdictCache()`. An application changes the prompt with its own
   `config/app/AI/Prompts/AI/Search/Rerank.md`.

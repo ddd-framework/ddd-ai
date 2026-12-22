@@ -14,6 +14,8 @@ use DDD\Domain\Base\Repo\Argus\Attributes\ArgusLoad;
 use DDD\Domain\Base\Repo\Argus\Traits\ArgusTrait;
 use DDD\Domain\Base\Repo\Argus\Utils\ArgusCache;
 use DDD\Domain\Common\Entities\Accounts\Account;
+use DDD\Infrastructure\Services\DDDService;
+use Throwable;
 
 /**
  * The language-model precision stage of a search: given a query and N short passages (already retrieved, e.g. by a
@@ -31,6 +33,10 @@ use DDD\Domain\Common\Entities\Accounts\Account;
  *
  * Prompt {@see self::AI_PROMPT_NAME} (`config/app/AI/Prompts/AI/Search/Rerank.md`), usage scope
  * {@see self::AI_USAGE_SCOPE}. The passages are labelled `c0`, `c1`, … and the answer is `{"ranking": ["c2","c0"]}`.
+ *
+ * An answer that yields no ranking keeps the input order and is logged as a warning
+ * ({@see self::UNRANKED_ANSWER_LOG_MESSAGE}) with its reason (`cut`, `unparseable`, `empty`), the finish reasons, the
+ * provider, the model, the token counts, the candidate count and the start of the answer.
  */
 #[ArgusLoad(
     loadEndpoint: 'POST:https://openrouter.ai/api/v1/chat/completions',
@@ -56,6 +62,21 @@ class ArgusPassageRerank extends ValueObject
 
     /** @var string The usage scope the rerank's costs are recorded under */
     public const string AI_USAGE_SCOPE = 'AI.SEARCH.RERANK.RELEVANCE';
+
+    /** @var string The message of the warning logged for an answer that yields no ranking */
+    public const string UNRANKED_ANSWER_LOG_MESSAGE = '[ArgusPassageRerank] The model answer yields no ranking; the passages keep their input order';
+
+    /** @var string Reason: the answer is JSON that ends before its last bracket or string is closed (a cut answer) */
+    public const string UNRANKED_ANSWER_REASON_CUT = 'cut';
+
+    /** @var string Reason: the answer is complete but no JSON object with a `ranking` list */
+    public const string UNRANKED_ANSWER_REASON_UNPARSEABLE = 'unparseable';
+
+    /** @var string Reason: the answer is blank */
+    public const string UNRANKED_ANSWER_REASON_EMPTY = 'empty';
+
+    /** @var int How many characters of the answer the warning carries */
+    public const int UNRANKED_ANSWER_LOGGED_CHARACTERS = 200;
 
     /** @var string The search query the passages are ranked against */
     public string $query = '';
@@ -111,12 +132,19 @@ class ArgusPassageRerank extends ValueObject
     protected function applyLoadResult(string $resultText): void
     {
         if (trim($resultText) === '') {
+            $this->logUnrankedAnswer(self::UNRANKED_ANSWER_REASON_EMPTY, $resultText);
             return;
         }
         $answerWithoutCodeFence = (string)preg_replace(['/^```[a-zA-Z]*\s*/', '/\s*```$/'], '', trim($resultText));
         $decodedAnswer = json_decode($answerWithoutCodeFence, true);
         $ranking = is_array($decodedAnswer) ? ($decodedAnswer['ranking'] ?? null) : null;
         if (!is_array($ranking)) {
+            $this->logUnrankedAnswer(
+                $this->isCutJsonAnswer($answerWithoutCodeFence)
+                    ? self::UNRANKED_ANSWER_REASON_CUT
+                    : self::UNRANKED_ANSWER_REASON_UNPARSEABLE,
+                $resultText
+            );
             return;
         }
         // a parseable ranking is a verdict, an empty one included
@@ -133,5 +161,110 @@ class ArgusPassageRerank extends ValueObject
             }
         }
         $this->rankedIndices = $rankedIndices;
+    }
+
+    /**
+     * Whether the answer is JSON that stops before it is closed: it starts with `{` or `[` and ends inside a string or
+     * with a bracket still open. Some provider endpoints drop the last token of a JSON answer and still report
+     * `finish_reason` "stop" (`{"ranking":["c0"]` without `}`).
+     */
+    protected function isCutJsonAnswer(string $answer): bool
+    {
+        $answer = trim($answer);
+        if ($answer === '' || ($answer[0] !== '{' && $answer[0] !== '[')) {
+            return false;
+        }
+        $openBracketCount = 0;
+        $isInsideString = false;
+        $isEscaped = false;
+        $answerLength = strlen($answer);
+        for ($characterPosition = 0; $characterPosition < $answerLength; $characterPosition++) {
+            $character = $answer[$characterPosition];
+            if ($isInsideString) {
+                if ($isEscaped) {
+                    $isEscaped = false;
+                } elseif ($character === '\\') {
+                    $isEscaped = true;
+                } elseif ($character === '"') {
+                    $isInsideString = false;
+                }
+                continue;
+            }
+            if ($character === '"') {
+                $isInsideString = true;
+            } elseif ($character === '{' || $character === '[') {
+                $openBracketCount++;
+            } elseif ($character === '}' || $character === ']') {
+                $openBracketCount--;
+            }
+        }
+        return $isInsideString || $openBracketCount > 0;
+    }
+
+    /**
+     * Logs an answer that yields no ranking (the caller keeps the input order). Diagnostic only: a failure here never
+     * changes the fallback.
+     *
+     * @param string $reason One of the `UNRANKED_ANSWER_REASON_*` constants
+     */
+    protected function logUnrankedAnswer(string $reason, string $resultText): void
+    {
+        try {
+            $this->writeUnrankedAnswerWarning(
+                self::UNRANKED_ANSWER_LOG_MESSAGE,
+                $this->buildUnrankedAnswerLogContext($reason, $resultText)
+            );
+        } catch (Throwable) {
+            // diagnostics never interrupt the fallback
+        }
+    }
+
+    /**
+     * The log context of an answer without a ranking: the reason, finish reason and native finish reason, provider and
+     * model of the answer (null when the response does not name them), the token counts of the call, the candidate
+     * count and the first {@see self::UNRANKED_ANSWER_LOGGED_CHARACTERS} characters of the answer.
+     *
+     * @return array<string, mixed>
+     */
+    protected function buildUnrankedAnswerLogContext(string $reason, string $resultText): array
+    {
+        try {
+            $responseObject = $this->lastRawResponse !== null ? $this->unwrapAIModelResponse($this->lastRawResponse) : null;
+        } catch (Throwable) {
+            $responseObject = null;
+        }
+        $responseObject = is_object($responseObject) ? $responseObject : null;
+        $firstChoice = $responseObject?->choices[0] ?? null;
+        $firstChoice = is_object($firstChoice) ? $firstChoice : null;
+        $readScalarText = static fn (mixed $value): ?string => is_scalar($value) ? (string)$value : null;
+        $reasoningTokens = $responseObject?->usage->completion_tokens_details->reasoning_tokens ?? null;
+        try {
+            $catalogModelName = $this->getAIModel()?->name;
+        } catch (Throwable) {
+            $catalogModelName = null;
+        }
+
+        return [
+            'reason' => $reason,
+            'finishReason' => $readScalarText($firstChoice?->finish_reason ?? null),
+            'nativeFinishReason' => $readScalarText($firstChoice?->native_finish_reason ?? null),
+            'provider' => $readScalarText($responseObject?->provider ?? null),
+            'model' => $readScalarText($responseObject?->model ?? null) ?? $catalogModelName,
+            'inputTokens' => $this->getLastInputTokens(),
+            'outputTokens' => $this->getLastOutputTokens(),
+            'reasoningTokens' => is_numeric($reasoningTokens) ? (int)$reasoningTokens : null,
+            'candidateCount' => count($this->passageTexts),
+            'answerStart' => mb_substr($resultText, 0, self::UNRANKED_ANSWER_LOGGED_CHARACTERS),
+        ];
+    }
+
+    /**
+     * Writes the warning of an answer without a ranking; a seam of its own so a test or a subclass can capture it.
+     *
+     * @param array<string, mixed> $context
+     */
+    protected function writeUnrankedAnswerWarning(string $message, array $context): void
+    {
+        DDDService::instance()->getLogger()->warning($message, $context);
     }
 }

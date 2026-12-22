@@ -513,6 +513,13 @@ return [
         'supportsForcedToolChoice' => true,
         'externalId' => 'gpt-oss-120b',
         'openRouterExternalId' => 'openai/gpt-oss-120b',
+        // Google's endpoints (google-vertex, google-ai-studio) drop the LAST token of a JSON answer and still report
+        // finish_reason "stop" (`{"ranking":["c0"]` without `}`), so a JSON caller of this model (the passage rerank)
+        // gets no result. `ignore` merges into the request's provider block beside `sort` and an attribute's
+        // `preferredProviders`; every other host stays eligible.
+        'providerFilters' => [
+            'ignore' => ['google-vertex', 'google-ai-studio'],
+        ],
         'isReasoningModel' => true,
         'hasVisionCapabilities' => false,
         'description' => 'Open-weight 117B MoE model (5.1B active) for high-reasoning tasks. Use for agentic workflows, function calling, or structured outputs on single H100 GPU. 131K context, Apache 2.0 license. Training cutoff: ~2025.',

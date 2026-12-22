@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **gpt-oss-120b never runs on Google's endpoints:** the catalog entry `AIModel::MODEL_OPENAI_GPT_OSS_120B` carries
+  `providerFilters` `ignore: ['google-vertex', 'google-ai-studio']`. Those endpoints dropped the last token of a JSON
+  answer and still reported `finish_reason` "stop" (`{"ranking":["c0"]` without `}`), so the passage rerank
+  (`ArgusPassageRerank`) silently kept the unranked order. The `ignore` merges into the OpenRouter `provider` block
+  beside the call's `sort` and `preferredProviders`; every other host stays eligible. A host that wants Google back
+  sets its own `providerFilters` on the model in its `config/app/AI/models.php`.
+- **An unranked rerank answer is logged:** when `ArgusPassageRerank::applyLoadResult()` finds no ranking, it logs the
+  warning `ArgusPassageRerank::UNRANKED_ANSWER_LOG_MESSAGE` with the reason (`cut`, `unparseable`, `empty`), finish
+  reason, native finish reason, provider, model, token counts, candidate count and the first 200 characters of the
+  answer. The input order is kept as before. Seams: `isCutJsonAnswer()`, `buildUnrankedAnswerLogContext()`,
+  `writeUnrankedAnswerWarning()`.
+
 ## 4.7.0 (2026-12-17)
 
 ### Added
