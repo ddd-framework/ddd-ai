@@ -98,6 +98,33 @@ class AnthropicClaude5CatalogTest extends TestCase
         $this->assertSame(2.5, $this->perMillion($haikuSettings['costsPer1000OutputTokensInUSDAboveThreshold']));
     }
 
+    public function testOpus56IsInTheCatalogWithThePublishedPricesAndLimitsOfOpus55(): void
+    {
+        $opus56 = $this->catalog[AIModel::MODEL_ANTHROPIC_CLAUDE_OPUS_5_6] ?? null;
+        $this->assertIsArray($opus56, 'Opus 5.6 is missing from the catalog');
+        $this->assertSame(4.0, $this->perMillion($opus56['settings']['costsPer1000InputTokensInUSD']));
+        $this->assertSame(20.0, $this->perMillion($opus56['settings']['costsPer1000OuputTokensInUSD']));
+        $this->assertSame(0.2, $this->perMillion($opus56['settings']['costsPer1000CachedInputTokensInUSD']));
+        $this->assertSame('claude-opus-5-6', $opus56['externalId']);
+        $this->assertSame('anthropic/claude-opus-5.6', $opus56['openRouterExternalId']);
+        $this->assertSame(1000000, $opus56['settings']['maxInputTokens']);
+        $this->assertSame(128000, $opus56['settings']['maxOutputTokens']);
+        $this->assertTrue($opus56['isReasoningModel'] && $opus56['hasVisionCapabilities']);
+        $this->assertSame(AIModel::PROMPT_CACHE_MODE_ANTHROPIC_CACHE_CONTROL, $opus56['settings']['promptCacheMode']);
+        $this->assertSame(AIModel::AGENT_WIRE_API_MESSAGES, $opus56['settings']['agentWireApi']);
+        // the same thinking, effort and tool choice settings as Opus 5.5 (Anthropic's statement for 5.6)
+        $opus55 = $this->catalog[AIModel::MODEL_ANTHROPIC_CLAUDE_OPUS_5_5];
+        $this->assertSame($opus55['agenticUseCase'], $opus56['agenticUseCase']);
+        $this->assertSame($opus55['supportsForcedToolChoice'], $opus56['supportsForcedToolChoice']);
+        $this->assertSame($opus55['settings']['promptCacheWritePriceMultipliers'], $opus56['settings']['promptCacheWritePriceMultipliers']);
+        // no measurement yet: inert for a tier pick, like every Claude 5 row
+        $this->assertSame([], $opus56['speed']);
+        $this->assertSame([], $opus56['benchmarks']);
+        // Opus 5.5 stays selectable: a stored name keeps resolving to it, never to 5.6
+        $this->assertNotContains(AIModel::MODEL_ANTHROPIC_CLAUDE_OPUS_5_5, array_keys(AIModel::RETIRED_MODEL_SUCCESSORS));
+        $this->assertSame(AIModel::MODEL_ANTHROPIC_CLAUDE_OPUS_5_5, (new AIModelsService())->getAIModelByName(AIModel::MODEL_ANTHROPIC_CLAUDE_OPUS_5_5)->name);
+    }
+
     public function testTheModelsProbedOnTheMessagesApiNameItAsTheirAgentWire(): void
     {
         $modelsOnTheMessagesApi = [

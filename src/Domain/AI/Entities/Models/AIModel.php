@@ -467,6 +467,20 @@ class AIModel extends Entity
      */
     public const string MODEL_ANTHROPIC_CLAUDE_FABLE_5_1 = 'ANTHROPIC.CLAUDE_FABLE_5_1';
 
+    // ===== Anthropic (Claude Opus 5.6) — added 2026-12 =====
+
+    /**
+     * @var string Anthropic Claude Opus 5.6
+     * @description Opus tier of the Claude 5 family (released 2026-12-21), successor of Opus 5.5 at the same prices
+     *      and limits: complex reasoning and long-horizon agentic work. Reasoning + vision, 1M context, 128K output.
+     * @usage The newest Anthropic PREMIUM-tier model. Opus 5.5 stays in the catalog: a stored
+     *      'ANTHROPIC.CLAUDE_OPUS_5_5' keeps resolving to 5.5 and never moves by itself.
+     * @notes $4.00/$20.00 per 1M, cached input read $0.20. Anthropic requires 30-day data retention for it (a
+     *      zero-data-retention organisation is refused on the direct API); a returned thinking block whose earlier
+     *      history changed is refused; its thinking blocks are not carried over to another model.
+     */
+    public const string MODEL_ANTHROPIC_CLAUDE_OPUS_5_6 = 'ANTHROPIC.CLAUDE_OPUS_5_6';
+
     // ===== Anthropic (Claude 5.5 line and Fable 5.2) — added 2026-11 =====
 
     /**

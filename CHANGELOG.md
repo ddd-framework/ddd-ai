@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Claude Opus 5.6 in the catalog:** `AIModel::MODEL_ANTHROPIC_CLAUDE_OPUS_5_6` (`claude-opus-5-6`, OpenRouter
+  `anthropic/claude-opus-5.6`, released 2026-12-21). Anthropic's published prices and limits are those of Opus 5.5:
+  $4 / $20 per 1M, cache read $0.20, cache write 1.25x (5 min) / 2x (1 h), 1M context, 128K output. Effort, the carry-over
+  of earlier thinking, the refused forced tool choice and the agent wire (`agentWireApi: messages`) are taken over from
+  Opus 5.5 — Anthropic states that 5.6 accepts the same thinking, effort and tool choice settings; 5.6 itself is not
+  probed yet. No measured speed or benchmark: the model changes no tier pick and is picked by name.
+  Differences Anthropic documents for 5.6: it requires 30-day data retention (a zero-data-retention organisation is
+  refused on the direct API); a returned thinking block whose earlier history changed is refused ("bound to a different
+  conversation"); its thinking blocks are not carried over to another model; nonstandard schema keywords such as
+  `nullable` are refused in structured outputs and strict tools.
+  Opus 5.5 stays in the catalog: a stored or configured `ANTHROPIC.CLAUDE_OPUS_5_5` keeps resolving to 5.5 and never
+  moves by itself. A host that wants 5.6 changes its configured model names.
+
 ## 4.7.1 (2026-12-23)
 
 ### Fixed

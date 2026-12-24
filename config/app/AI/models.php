@@ -1372,6 +1372,57 @@ return [
             ],
         ],
     ],
+    AIModel::MODEL_ANTHROPIC_CLAUDE_OPUS_5_6 => [
+        // Added 2026-12. Prices, context and output limit are Anthropic's published values (read 2026-12-24), the same
+        // as Opus 5.5, which OpenRouter mirrors for anthropic/claude-opus-5.6 (read 2026-12-24). No `speed` or `benchmarks` rows: neither has been measured for
+        // this model, and an invented number in the catalog is worse than a missing one. Without a benchmark from
+        // AGENTIC_WEIGHTS the agenticScore stays null, so the model is NOT agent-eligible and the `agentTier`
+        // below changes no tier pick until a real measurement lands — which is exactly what was asked for.
+        'agentTier' => AIModel::AGENT_TIER_PREMIUM,
+        'speed' => [],
+        'benchmarks' => [],
+        'type' => AIModel::TYPE_LANGUAGE,
+        'vendor' => AIModel::VENDOR_ANTHROPIC,
+        'supportsParallelToolCalls' => true,
+        'supportsForcedToolChoice' => false,
+        'externalId' => 'claude-opus-5-6',
+        'agenticUseCase' => [
+            'reasoningEffort' => 'high',
+            // Taken over from Opus 5.5 (measured there on the Messages API; not yet measured for 5.6): no cut, the
+            // thinking leaves only with a compaction. Anthropic documents for 5.6 that a returned thinking block
+            // whose earlier history changed is refused (400 "bound to a different conversation"), so a replay keeps
+            // the history before a block unchanged, as this setting does. Measure with the reasoning-replay probe of
+            // ddd-agents before relying on it.
+            'previousReasoningByWireApi' => [
+                AIModel::AGENT_WIRE_API_MESSAGES => ['carryOver' => AIModelPreviousReasoningCarryOver::CARRY_OVER_ALL],
+            ],
+        ],
+        'openRouterExternalId' => 'anthropic/claude-opus-5.6',
+        'isReasoningModel' => true,
+        'hasVisionCapabilities' => true,
+        'description' => 'Anthropic Claude Opus 5.6 (2026-12-21): the Opus tier of the Claude 5 family, for complex reasoning and long-horizon agentic work. 1M context, 128k output. Text+image, reasoning. Successor of Opus 5.5 at the same price.',
+        'settings' => [
+            'maxTokens' => 1000000,
+            'maxInputTokens' => 1000000,
+            'maxOutputTokens' => 128000,
+            'maxPracticallyUsableInputTokens' => 500000,
+            'costsPer1000InputTokensInUSD' => 0.004,
+            'costsPer1000OuputTokensInUSD' => 0.02,
+            'costsPer1000CachedInputTokensInUSD' => 0.0002,
+            // The agent speaks the Anthropic Messages API to this model (the direct OpenRouter egress; any other egress
+            // falls back to Chat Completions). Anthropic states that 5.6 accepts the same thinking, effort and tool
+            // choice settings as Opus 5.5 (whose wire was probed 2026-11-24); 5.6 itself is not probed yet. A thinking
+            // block of 5.6 is not carried over to another model.
+            'agentWireApi' => AIModel::AGENT_WIRE_API_MESSAGES,
+            // Anthropic cache_control markers: a write costs 1.25x the input rate with the default 5 min lifetime
+            // (OpenRouter input_cache_write, checked 2026-11-23), 2x with ttl 1h (Anthropic's published rate)
+            'promptCacheMode' => AIModel::PROMPT_CACHE_MODE_ANTHROPIC_CACHE_CONTROL,
+            'promptCacheWritePriceMultipliers' => [
+                AIModel::PROMPT_CACHE_WRITE_TTL_DEFAULT => 1.25,
+                AIModel::PROMPT_CACHE_WRITE_TTL_ONE_HOUR => 2.0,
+            ],
+        ],
+    ],
     AIModel::MODEL_ANTHROPIC_CLAUDE_SONNET_5 => [
         // Added 2026-09. Prices are Anthropic's list rate, which OpenRouter mirrors (read 2026-09-27) and which
         // matches Anthropic's published pricing. No `speed` or `benchmarks` rows: neither has been measured for
