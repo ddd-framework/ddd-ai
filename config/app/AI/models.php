@@ -1414,8 +1414,8 @@ return [
             // choice settings as Opus 5.5 (whose wire was probed 2026-11-24); 5.6 itself is not probed yet. A thinking
             // block of 5.6 is not carried over to another model.
             'agentWireApi' => AIModel::AGENT_WIRE_API_MESSAGES,
-            // Anthropic cache_control markers: a write costs 1.25x the input rate with the default 5 min lifetime
-            // (OpenRouter input_cache_write, checked 2026-11-23), 2x with ttl 1h (Anthropic's published rate)
+            // Anthropic cache_control markers: a write costs 1.25x the input rate with the default 5 min lifetime, 2x
+            // with ttl 1h (Anthropic's published rates for 5.6 and OpenRouter's input_cache_write, read 2026-12-24)
             'promptCacheMode' => AIModel::PROMPT_CACHE_MODE_ANTHROPIC_CACHE_CONTROL,
             'promptCacheWritePriceMultipliers' => [
                 AIModel::PROMPT_CACHE_WRITE_TTL_DEFAULT => 1.25,

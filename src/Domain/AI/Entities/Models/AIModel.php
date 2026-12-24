@@ -442,7 +442,7 @@ class AIModel extends Entity
      * @var string Anthropic Claude Opus 5.5
      * @description Opus tier of the Claude 5 family (released 2026-09-22): complex reasoning and long-horizon
      *      agentic work. Reasoning + vision, 1M context, 128K output.
-     * @usage The Anthropic PREMIUM-tier model. Replaces Opus 4.8, which was REMOVED in 2.0.0 — a stored
+     * @usage An Anthropic PREMIUM-tier model; Opus 5.6 is its successor at the same prices. Replaces Opus 4.8, which was REMOVED in 2.0.0 — a stored
      *      'ANTHROPIC.CLAUDE_OPUS_4_8' resolves here via {@see self::RETIRED_MODEL_SUCCESSORS}.
      * @notes $4.00/$20.00 per 1M, cached input read $0.20 — half the Opus 4.8 rate.
      */
@@ -864,7 +864,7 @@ class AIModel extends Entity
     /**
      * @var bool|null Whether the model accepts a FORCED tool choice (`tool_choice: "required"` or a named function on
      *      Chat Completions, `any` / a named tool on the Messages API). False for models with always-on thinking that
-     *      answer a forced choice with a 400 (Claude Opus 5.5, Sonnet 5.5, Fable 5.1+); an agent then sends `auto` and
+     *      answer a forced choice with a 400 (Claude Opus 5.5+, Sonnet 5.5, Fable 5.1+); an agent then sends `auto` and
      *      says in the prompt which tool to call. Explicit per catalog model; a host overrides it in its own
      *      `config/app/AI/models.php`. Null = not decided (forced, as before); read through
      *      {@see self::acceptsForcedToolChoice()}.
