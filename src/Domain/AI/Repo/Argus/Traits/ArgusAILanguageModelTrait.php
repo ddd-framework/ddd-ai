@@ -1350,7 +1350,7 @@ trait ArgusAILanguageModelTrait
             // setting); direct OpenAI Chat Completions wants the native `reasoning_effort`.
             if ($this->loadEndpointTargetsModelCallProvider()) {
                 // a configured provider takes the effort in the format its entry names
-                $return['body'] = array_merge($return['body'], $this->modelCallProviderOfLoad->buildReasoningEffortBodyFields($reasoningEffort));
+                $return['body'] = array_merge($return['body'], $this->getModelCallProviderOfLoad()->buildReasoningEffortBodyFields($reasoningEffort));
             } elseif ($this->loadEndpointTargetsOpenRouter()) {
                 $return['body']['reasoning'] = ['effort' => $reasoningEffort];
             } elseif ($aiModel->vendor === AIModel::VENDOR_OPENAI) {
@@ -1896,7 +1896,7 @@ trait ArgusAILanguageModelTrait
     {
         $modelCallSettings = ModelCallSettings::getSettingsOfThisProcess();
         if ($this->loadEndpointTargetsModelCallProvider()) {
-            $modelCallProvider = $this->modelCallProviderOfLoad;
+            $modelCallProvider = $this->getModelCallProviderOfLoad();
             $modelCallProviderKey = Config::getEnv($modelCallProvider->apiKeyEnvName);
             if (!is_string($modelCallProviderKey) || trim($modelCallProviderKey) === '') {
                 throw new InternalErrorException(
@@ -2004,22 +2004,40 @@ trait ArgusAILanguageModelTrait
         return $modelCallProvider;
     }
 
-    /** The configured provider this instance's load goes to, or null when it goes where its endpoint says */
+    /**
+     * The configured provider this instance's load goes to, or null when it goes where its endpoint says: the provider
+     * {@see prepareLoadEndpointInternal()} pointed the endpoint at, and already before the load the provider of the
+     * resolved model when the endpoint is the direct OpenRouter Chat Completions API (so a check made before the load
+     * answers as the load will). A model not resolved yet is not resolved here (no model is chosen early).
+     */
     public function getModelCallProviderOfLoad(): ?ModelCallProvider
     {
-        return $this->loadEndpointTargetsModelCallProvider() ? $this->modelCallProviderOfLoad : null;
+        if ($this->modelCallProviderOfLoad !== null
+            && isset($this->argusSettings)
+            && $this->argusSettings->getLoadEndpoint() === $this->modelCallProviderOfLoad->getChatCompletionsLoadEndpoint()
+        ) {
+            return $this->modelCallProviderOfLoad;
+        }
+        if (!($this->aiModel ?? null) instanceof AIModel || !$this->aiModel->isServedByModelCallProvider()
+            || !$this->loadEndpointTargetsOpenRouterChatCompletions()
+        ) {
+            return null;
+        }
+        try {
+            return $this->findModelCallProviderOfAIModel($this->aiModel);
+        } catch (InternalErrorException) {
+            // a broken provider entry is reported by the load itself ({@see prepareLoadEndpointInternal()})
+            return null;
+        }
     }
 
     /**
-     * True when the load endpoint was pointed at a configured provider ({@see prepareLoadEndpointInternal()}): the
-     * request is plain OpenAI-compatible Chat Completions, without the fields only OpenRouter knows (`provider`,
-     * the OpenRouter model id).
+     * True when the load goes to a configured provider ({@see getModelCallProviderOfLoad()}): the request is plain
+     * OpenAI-compatible Chat Completions, without the fields only OpenRouter knows (`provider`, the OpenRouter model id).
      */
     protected function loadEndpointTargetsModelCallProvider(): bool
     {
-        return $this->modelCallProviderOfLoad !== null
-            && isset($this->argusSettings)
-            && $this->argusSettings->getLoadEndpoint() === $this->modelCallProviderOfLoad->getChatCompletionsLoadEndpoint();
+        return $this->getModelCallProviderOfLoad() !== null;
     }
 
     /** True when the load endpoint is the direct OpenRouter Chat Completions API (the endpoint a configured provider replaces) */

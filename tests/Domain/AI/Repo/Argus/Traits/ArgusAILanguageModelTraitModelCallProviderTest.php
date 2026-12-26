@@ -293,6 +293,25 @@ class ArgusAILanguageModelTraitModelCallProviderTest extends TestCase
         }
     }
 
+    public function testAPayloadBuiltBeforeTheLoadAlreadyHasTheShapeOfTheProvider(): void
+    {
+        $argusLanguageModelProbe = $this->createProbe();
+
+        $loadPayload = $argusLanguageModelProbe->buildLoadPayload();
+
+        self::assertSame(self::OPENROUTER_CHAT_COMPLETIONS_ENDPOINT, $argusLanguageModelProbe->getArgusSettings()->getLoadEndpoint());
+        self::assertSame('example', $argusLanguageModelProbe->getModelCallProviderOfLoad()?->name);
+        self::assertSame('example-model-1', $loadPayload['body']['model']);
+        self::assertSame('Bearer example-provider-key', $loadPayload['headers']['Authorization']);
+    }
+
+    public function testABrokenProviderEntryIsReportedByTheLoadNotByTheChecksBeforeIt(): void
+    {
+        $argusLanguageModelProbe = $this->createProbe($this->createCatalogModel(AIModel::MODEL_OPENAI_GPT5_4_MINI, 'unknown-provider'));
+
+        self::assertNull($argusLanguageModelProbe->getModelCallProviderOfLoad());
+    }
+
     public function testTheCatalogReadsTheProviderKeys(): void
     {
         $createAIModelFromConfig = new \ReflectionMethod(AIModelsService::class, 'createAIModelFromConfig');
