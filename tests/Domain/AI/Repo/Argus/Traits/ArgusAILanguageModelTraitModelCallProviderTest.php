@@ -10,6 +10,10 @@ use DDD\Domain\AI\Entities\Models\AIModel;
 use DDD\Domain\AI\Repo\Argus\Attributes\ArgusLanguageModel;
 use DDD\Domain\AI\Repo\Argus\Attributes\ArgusOpenAIReasoningEffort;
 use DDD\Domain\AI\Services\AIModelsService;
+use DDD\Domain\Base\Repo\Argus\Utils\ArgusApiOperations;
+use DDD\Domain\Base\Repo\Argus\Utils\ArgusTransportRecording;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\Psr7\Response;
 use DDD\Infrastructure\Exceptions\InternalErrorException;
 use DDD\Infrastructure\Libs\Config;
 use DDD\Infrastructure\Services\DDDService;
@@ -46,6 +50,7 @@ class ArgusAILanguageModelTraitModelCallProviderTest extends TestCase
         unset($_ENV[self::PROVIDER_API_KEY_ENV_NAME], $_ENV[ModelCallSettings::DEFAULT_OPENROUTER_API_KEY_ENV_NAME]);
         Config::resetSettingOverridesForTest();
         ModelCallSettings::forgetSettingsOfThisProcess();
+        ArgusApiOperations::$transportRecording = null;
     }
 
     /**
@@ -310,6 +315,23 @@ class ArgusAILanguageModelTraitModelCallProviderTest extends TestCase
         $argusLanguageModelProbe = $this->createProbe($this->createCatalogModel(AIModel::MODEL_OPENAI_GPT5_4_MINI, 'unknown-provider'));
 
         self::assertNull($argusLanguageModelProbe->getModelCallProviderOfLoad());
+    }
+
+    public function testALoadSendsTheRequestToTheProvider(): void
+    {
+        ArgusApiOperations::$transportRecording = ArgusTransportRecording::forRecording(new MockHandler([
+            new Response(200, [], '{"choices":[{"message":{"content":"positive"}}],"usage":{"prompt_tokens":10,"completion_tokens":2,"cost":0.0001}}'),
+        ]));
+        $argusLanguageModelProbe = $this->createProbe();
+
+        $argusLanguageModelProbe->argusLoad();
+
+        $recordedEntries = array_values(ArgusApiOperations::$transportRecording->entries->getElements());
+        self::assertCount(1, $recordedEntries);
+        self::assertStringContainsString('llm.example.com/v1/chat/completions', $recordedEntries[0]->endpoint);
+        self::assertSame('example-model-1', json_decode($recordedEntries[0]->requestBody)->model);
+        self::assertSame('positive', $argusLanguageModelProbe->appliedResultText);
+        self::assertSame(0.0001, $argusLanguageModelProbe->getLastCostInUSD());
     }
 
     public function testTheCatalogReadsTheProviderKeys(): void
