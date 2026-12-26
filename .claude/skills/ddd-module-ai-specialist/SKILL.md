@@ -1,9 +1,9 @@
 ---
 name: ddd-module-ai-specialist
-description: "AI models, prompts, costs, Argus AI of ddd-ai: the catalog (config/app/AI/models.php: openRouterExternalId, prices, speed, benchmarks, agentTier, supportsFastMode), AIModelsService lookup, scope selection, AIPrompt templates, cost estimates, gate and usage-recorder services, request shapes (Responses API, reasoning effort, provider routing, fast tier, 503 fallback, egress), alternatives to OpenRouter (AI.modelCalls.providers, catalog modelCallProvider), image generation (AIImageGenerationService), embeddings, passage rerank (AIPassageRerankService), picture captions (AIImageCaptionService, AI.vision.defaultModel), batch endpoints, decision models, usage envelopes, compaction threshold, tier-picks CLI. Use when adding LLM, image or embedding features, calling a model over another OpenAI-compatible provider than OpenRouter, enforcing an AI budget, recording AI costs, grouping AI calls of a job, reranking search hits, captioning pictures, adding or repricing a model, picking a model per scope, managing prompts."
+description: "AI models, prompts, costs, Argus AI of ddd-ai: the catalog (AI/models.php: openRouterExternalId, prices, speed, benchmarks, agentTier, supportsFastMode), AIModelsService lookup, scope selection, AIPrompt templates, cost estimates, gate and usage-recorder services, request shapes (Responses API, reasoning effort, provider routing, fast tier, 503 fallback, egress), alternatives to OpenRouter (AI.modelCalls.providers, catalog modelCallProvider), image generation (AIImageGenerationService), embeddings, passage rerank (AIPassageRerankService), picture captions (AIImageCaptionService, AI.vision.defaultModel), batch endpoints, decision models, usage envelopes, compaction threshold, tier-picks CLI. Use when adding LLM, image or embedding features, generating/editing images, serving a model over a non-OpenRouter provider, enforcing an AI budget, recording AI costs, grouping AI calls of a job, reranking search hits, captioning pictures, adding or repricing a model, picking a model per scope, managing prompts."
 metadata:
   author: mgamadeus
-  version: "4.7.1"
+  version: "4.9.0"
   module: mgamadeus/ddd-ai
 ---
 
@@ -480,9 +480,12 @@ return [
   `ModelCallProvider::REASONING_FORMAT_REASONING_OBJECT`, `ModelCallProvider::REASONING_FORMAT_REASONING_EFFORT`,
   `ModelCallProvider::REASONING_FORMAT_NONE`), `AIModel::$modelCallProvider`, `AIModel::$modelCallProviderModelId`,
   `AIModel::isServedByModelCallProvider()`, `AIModel::getModelCallProviderModelId()`; on the trait
-  `findModelCallProviderOfAIModel()` (the provider of a model, throws for an unknown one) and
-  `getModelCallProviderOfLoad()` (the provider the current load goes to). An agent that speaks another wire API than
-  Chat Completions asks `findModelCallProviderOfAIModel()` and falls back to Chat Completions for such a model.
+  `ArgusAILanguageModelTrait::findModelCallProviderOfAIModel()` (the provider of a model, throws for an unknown one or
+  an incomplete entry) and `ArgusAILanguageModelTrait::getModelCallProviderOfLoad()` (the provider the current load goes
+  to, null otherwise; it answers already before the load for a resolved model on the direct OpenRouter Chat
+  Completions endpoint, so checks made before the load — cache markers, routing — see the provider; it never resolves
+  a model early, and a broken entry is reported by the load, not here). An agent that speaks another wire API than Chat Completions asks
+  `findModelCallProviderOfAIModel()` and falls back to Chat Completions for such a model.
 
 - A failed answer never throws: after the load, `getLastLoadFailureReason()` names why (`http 400 from the upstream
   call: …`, a transport rejection, `an answer without text`) and `getArgusSettings()->isLoadedSuccessfully` is false.
