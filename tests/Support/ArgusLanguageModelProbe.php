@@ -77,6 +77,37 @@ class ArgusLanguageModelProbe extends ValueObject
         return $this;
     }
 
+    /** Uses this model instead of the one the attribute names */
+    public function useAIModel(AIModel $aiModel): static
+    {
+        $this->aiModel = $aiModel;
+        return $this;
+    }
+
+    /** Runs what the load runs right before it reads the endpoint */
+    public function prepareLoadEndpoint(): static
+    {
+        $this->prepareLoadEndpointInternal();
+        return $this;
+    }
+
+    /** @return array<int, mixed>|null The tool calls the last answer handed over */
+    public function getHandledToolCalls(): ?array
+    {
+        return $this->handledToolCalls;
+    }
+
+    /** @var array<int, mixed>|null The tool calls the last answer handed over */
+    protected ?array $handledToolCalls = null;
+
+    /**
+     * @param array<int, mixed>|null $toolCalls
+     */
+    protected function handleToolCalls(?array $toolCalls): void
+    {
+        $this->handledToolCalls = $toolCalls;
+    }
+
     public function buildLoadPayload(): ?array
     {
         return $this->getLoadPayload();

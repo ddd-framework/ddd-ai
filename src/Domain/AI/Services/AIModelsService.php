@@ -137,6 +137,14 @@ class AIModelsService extends Service
             );
         }
 
+        // The configured alternative to OpenRouter that serves the model, and its id there (absent = none)
+        $aiModel->modelCallProvider = isset($modelConfig['modelCallProvider']) && is_string($modelConfig['modelCallProvider']) && trim($modelConfig['modelCallProvider']) !== ''
+            ? trim($modelConfig['modelCallProvider'])
+            : null;
+        $aiModel->modelCallProviderModelId = isset($modelConfig['modelCallProviderModelId']) && is_string($modelConfig['modelCallProviderModelId']) && trim($modelConfig['modelCallProviderModelId']) !== ''
+            ? trim($modelConfig['modelCallProviderModelId'])
+            : null;
+
         // Whether a request with tools carries parallel_tool_calls (null = not decided, sent as before)
         $aiModel->supportsParallelToolCalls = isset($modelConfig['supportsParallelToolCalls']) ? (bool)$modelConfig['supportsParallelToolCalls'] : null;
 

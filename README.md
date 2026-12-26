@@ -67,6 +67,14 @@ adapter interface has `removeBackgroundExactly()` and `upscaleImage()`), Google 
 The model calls name their key variables in the config `AI/modelCalls.php` (`openRouterApiKeyEnvName`, default
 `AI_MODEL_CALLS_OPENROUTER_API_KEY`; `liteLlmApiKeyEnvName`, `openRouterPassthroughApiKeyEnvName`, default none).
 
+**Alternatives to OpenRouter:** a model can be served by another provider that follows the same standard (the
+OpenAI-compatible Chat Completions API). The host names the provider in `AI/modelCalls.php` (`'providers' => ['<name>'
+=> ['baseUrl' => 'https://llm.example.com/v1', 'apiKeyEnvName' => '<ENV_VAR_WITH_ITS_KEY>', 'reasoningFormat' =>
+'reasoning']]`) and the model's catalog row names it (`'modelCallProvider' => '<name>'`, `'modelCallProviderModelId' =>
+'<id at the provider>'`). Calls of that model then go to the provider instead of openrouter.ai, without the fields only
+OpenRouter knows; the cost is the provider's `usage.cost`, else the catalog price. Without `providers` nothing changes.
+Details: skill `ddd-module-ai-specialist` › "Alternatives to OpenRouter".
+
 ### Passage rerank
 
 `AIPassageRerankService::rerankPassageIndices($query, $passageTexts, $budgetAccount, $billingEntity)` returns the

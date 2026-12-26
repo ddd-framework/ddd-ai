@@ -853,6 +853,20 @@ class AIModel extends Entity
     public ?AIModelProviderFilters $providerFilters = null;
 
     /**
+     * @var string|null The configured alternative to OpenRouter that serves this model (catalog key
+     *      `modelCallProvider`, a name of `AI.modelCalls.providers`, {@see \DDD\Domain\AI\Entities\ModelCalls\ModelCallProvider}):
+     *      a call whose endpoint is the direct OpenRouter API goes to that provider's Chat Completions API instead.
+     *      Null = no provider of its own (the call goes where its endpoint says).
+     */
+    public ?string $modelCallProvider = null;
+
+    /**
+     * @var string|null The id of the model at its {@see $modelCallProvider} (catalog key `modelCallProviderModelId`);
+     *      null = {@see $externalId}.
+     */
+    public ?string $modelCallProviderModelId = null;
+
+    /**
      * @var bool|null Whether a request with tools carries `parallel_tool_calls: true` (Chat Completions and Responses).
      *      False for a model whose allowed providers do not accept the parameter: with OpenRouter's
      *      `require_parameters` the request would find no endpoint. Explicit per catalog model; a host overrides it in
@@ -1481,4 +1495,17 @@ class AIModel extends Entity
     }
 
     //public static function estimateCost(int $inputTokens, int $ouputTokens, string $model)
+
+    /** Whether the catalog names a configured provider of its own for this model ({@see $modelCallProvider}) */
+    public function isServedByModelCallProvider(): bool
+    {
+        return $this->modelCallProvider !== null && trim($this->modelCallProvider) !== '';
+    }
+
+    /** The id of the model at its own provider: {@see $modelCallProviderModelId}, else {@see $externalId} */
+    public function getModelCallProviderModelId(): string
+    {
+        $modelCallProviderModelId = trim((string)$this->modelCallProviderModelId);
+        return $modelCallProviderModelId !== '' ? $modelCallProviderModelId : (string)$this->externalId;
+    }
 }

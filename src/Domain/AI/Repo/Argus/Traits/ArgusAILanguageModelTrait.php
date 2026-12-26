@@ -6,6 +6,7 @@ namespace DDD\Domain\AI\Repo\Argus\Traits;
 
 use DDD\Domain\AI\Entities\ModelCalls\AIModelCall;
 use DDD\Domain\AI\Entities\ModelCalls\AIModelCallUsage;
+use DDD\Domain\AI\Entities\ModelCalls\ModelCallProvider;
 use DDD\Domain\AI\Entities\ModelCalls\ModelCallSettings;
 use DDD\Domain\AI\Entities\Models\AIModel;
 use DDD\Domain\AI\Entities\Models\Settings\AIModelProviderFilters;
@@ -983,6 +984,11 @@ trait ArgusAILanguageModelTrait
      */
     protected function extractProviderReportedUsageCost(object $responseObject): ?MoneyAmount
     {
+        // a configured provider that reports the cost of the call (`usage.cost`, in USD) is booked with it; without it
+        // the catalog price is
+        if ($this->loadEndpointTargetsModelCallProvider() && isset($responseObject->usage->cost) && is_numeric($responseObject->usage->cost)) {
+            return new MoneyAmount((float)$responseObject->usage->cost, 'USD');
+        }
         return null;
     }
 
@@ -1178,7 +1184,7 @@ trait ArgusAILanguageModelTrait
         // --- Perplexity vendor path ---
         // Minimal payload: no response_format (Sonar doesn't support JSON mode).
         // @todo If additional vendors need custom payload logic, extract vendor strategies
-        if ($aiModel->vendor === AIModel::VENDOR_PERPLEXITY && !$this->forcesOpenAIChatCompletionPayload()) {
+        if ($aiModel->vendor === AIModel::VENDOR_PERPLEXITY && !$this->forcesOpenAIChatCompletionPayload() && !$this->loadEndpointTargetsModelCallProvider()) {
             $messages = [
                 [
                     'role' => 'system',
@@ -1204,7 +1210,7 @@ trait ArgusAILanguageModelTrait
 
         // --- Google Gemini vendor path --- (never towards an OpenRouter-bound endpoint: OpenRouter takes the Chat
         // Completions shape for every vendor)
-        if ($aiModel->vendor === AIModel::VENDOR_GOOGLE && !$this->forcesOpenAIChatCompletionPayload() && !$this->loadEndpointTargetsOpenRouter()) {
+        if ($aiModel->vendor === AIModel::VENDOR_GOOGLE && !$this->forcesOpenAIChatCompletionPayload() && !$this->loadEndpointTargetsOpenRouter() && !$this->loadEndpointTargetsModelCallProvider()) {
             // System instruction (optional)
             $systemPrompt = method_exists($this, 'getSystemPrompt') ? $this->getSystemPrompt() : null;
             $systemInstruction = $systemPrompt ? $systemPrompt->getPromptTextWithParametersApplied() : '';
@@ -1342,7 +1348,10 @@ trait ArgusAILanguageModelTrait
         if ($reasoningEffort !== null && $aiModel->isReasoningModel) {
             // OpenRouter wants the unified `reasoning: {effort}` (it maps the effort onto every vendor's own reasoning
             // setting); direct OpenAI Chat Completions wants the native `reasoning_effort`.
-            if ($this->loadEndpointTargetsOpenRouter()) {
+            if ($this->loadEndpointTargetsModelCallProvider()) {
+                // a configured provider takes the effort in the format its entry names
+                $return['body'] = array_merge($return['body'], $this->modelCallProviderOfLoad->buildReasoningEffortBodyFields($reasoningEffort));
+            } elseif ($this->loadEndpointTargetsOpenRouter()) {
                 $return['body']['reasoning'] = ['effort' => $reasoningEffort];
             } elseif ($aiModel->vendor === AIModel::VENDOR_OPENAI) {
                 $return['body']['reasoning_effort'] = $reasoningEffort;
@@ -1832,6 +1841,9 @@ trait ArgusAILanguageModelTrait
      */
     protected function loadEndpointTargetsOpenRouter(): bool
     {
+        if ($this->loadEndpointTargetsModelCallProvider()) {
+            return false;
+        }
         return $this->loadEndpointContains('openrouter');
     }
 
@@ -1842,6 +1854,9 @@ trait ArgusAILanguageModelTrait
      */
     protected function loadEndpointTargetsOpenRouterDirect(): bool
     {
+        if ($this->loadEndpointTargetsModelCallProvider()) {
+            return false;
+        }
         return $this->loadEndpointContains('openrouter.ai');
     }
 
@@ -1851,6 +1866,9 @@ trait ArgusAILanguageModelTrait
      */
     protected function loadEndpointTargetsLiteLLM(): bool
     {
+        if ($this->loadEndpointTargetsModelCallProvider()) {
+            return false;
+        }
         $liteLlmHost = ModelCallSettings::getSettingsOfThisProcess()->getLiteLlmHost();
         return $liteLlmHost !== null && $this->loadEndpointContains($liteLlmHost);
     }
@@ -1877,6 +1895,17 @@ trait ArgusAILanguageModelTrait
     protected function applyEgressAuthentication(array $payload): array
     {
         $modelCallSettings = ModelCallSettings::getSettingsOfThisProcess();
+        if ($this->loadEndpointTargetsModelCallProvider()) {
+            $modelCallProvider = $this->modelCallProviderOfLoad;
+            $modelCallProviderKey = Config::getEnv($modelCallProvider->apiKeyEnvName);
+            if (!is_string($modelCallProviderKey) || trim($modelCallProviderKey) === '') {
+                throw new InternalErrorException(
+                    "Model call provider '{$modelCallProvider->name}' configured but the env var {$modelCallProvider->apiKeyEnvName} holding its API key is missing — the call is not sent."
+                );
+            }
+            $payload['headers']['Authorization'] = 'Bearer ' . trim($modelCallProviderKey);
+            return $payload;
+        }
         if ($this->loadEndpointTargetsLiteLLM()) {
             $liteLlmApiKeyEnvName = $modelCallSettings->getLiteLlmApiKeyEnvName();
             $liteLlmKey = $liteLlmApiKeyEnvName !== null ? Config::getEnv($liteLlmApiKeyEnvName) : null;
@@ -1909,6 +1938,100 @@ trait ArgusAILanguageModelTrait
             return $payload;
         }
         return $payload;
+    }
+
+    /** @var ModelCallProvider|null The configured provider this instance's load endpoint points at ({@see prepareLoadEndpointInternal()}) */
+    protected ?ModelCallProvider $modelCallProviderOfLoad = null;
+
+    /** @var string|array|null The load endpoint before {@see prepareLoadEndpointInternal()} pointed it at a configured provider */
+    protected string|array|null $loadEndpointBeforeModelCallProvider = null;
+
+    /**
+     * Points the load at the configured provider of the model (`AI.modelCalls.providers`, catalog key
+     * `modelCallProvider`) right before Argus reads the endpoint: a load whose endpoint is the direct OpenRouter Chat
+     * Completions API goes to `<baseUrl>/chat/completions` of that provider instead. A model without a provider of its
+     * own, or another endpoint, leaves the endpoint as it is. An endpoint pointed at a provider by an earlier load of
+     * this instance goes back first, so a changed model is routed again.
+     *
+     * @throws InternalErrorException the model names a provider the config does not have, or one with an incomplete entry
+     */
+    protected function prepareLoadEndpointInternal(): void
+    {
+        $argusLoad = $this->getArgusSettings()->argusLoad;
+        if ($this->modelCallProviderOfLoad !== null) {
+            if ($argusLoad->loadEndpoint === $this->modelCallProviderOfLoad->getChatCompletionsLoadEndpoint()) {
+                $argusLoad->loadEndpoint = $this->loadEndpointBeforeModelCallProvider;
+            }
+            $this->modelCallProviderOfLoad = null;
+            $this->loadEndpointBeforeModelCallProvider = null;
+        }
+        if (!$this->loadEndpointTargetsOpenRouterChatCompletions()) {
+            return;
+        }
+        $modelCallProvider = $this->findModelCallProviderOfAIModel($this->getAIModel());
+        if ($modelCallProvider === null) {
+            return;
+        }
+        $this->loadEndpointBeforeModelCallProvider = $argusLoad->loadEndpoint;
+        $argusLoad->loadEndpoint = $modelCallProvider->getChatCompletionsLoadEndpoint();
+        $this->modelCallProviderOfLoad = $modelCallProvider;
+    }
+
+    /**
+     * The configured provider that serves a model (its catalog `modelCallProvider`), or null for a model without one.
+     *
+     * @throws InternalErrorException the model names a provider `AI.modelCalls.providers` does not configure, or one
+     *         whose entry is incomplete ({@see ModelCallProvider::findConfigurationProblem()})
+     */
+    public function findModelCallProviderOfAIModel(?AIModel $aiModel): ?ModelCallProvider
+    {
+        if ($aiModel === null || !$aiModel->isServedByModelCallProvider()) {
+            return null;
+        }
+        $modelCallSettings = ModelCallSettings::getSettingsOfThisProcess();
+        $modelCallProvider = $modelCallSettings->findModelCallProvider((string)$aiModel->modelCallProvider);
+        if ($modelCallProvider === null) {
+            $configuredProviderNames = $modelCallSettings->providers->getProviderNames();
+            throw new InternalErrorException(
+                "Model '{$aiModel->name}' names the model call provider '{$aiModel->modelCallProvider}', which AI.modelCalls.providers does not configure (configured: "
+                . ($configuredProviderNames !== [] ? implode(', ', $configuredProviderNames) : 'none') . ')'
+            );
+        }
+        $configurationProblem = $modelCallProvider->findConfigurationProblem();
+        if ($configurationProblem !== null) {
+            throw new InternalErrorException("Model '{$aiModel->name}' cannot be called: {$configurationProblem}");
+        }
+        return $modelCallProvider;
+    }
+
+    /** The configured provider this instance's load goes to, or null when it goes where its endpoint says */
+    public function getModelCallProviderOfLoad(): ?ModelCallProvider
+    {
+        return $this->loadEndpointTargetsModelCallProvider() ? $this->modelCallProviderOfLoad : null;
+    }
+
+    /**
+     * True when the load endpoint was pointed at a configured provider ({@see prepareLoadEndpointInternal()}): the
+     * request is plain OpenAI-compatible Chat Completions, without the fields only OpenRouter knows (`provider`,
+     * the OpenRouter model id).
+     */
+    protected function loadEndpointTargetsModelCallProvider(): bool
+    {
+        return $this->modelCallProviderOfLoad !== null
+            && isset($this->argusSettings)
+            && $this->argusSettings->getLoadEndpoint() === $this->modelCallProviderOfLoad->getChatCompletionsLoadEndpoint();
+    }
+
+    /** True when the load endpoint is the direct OpenRouter Chat Completions API (the endpoint a configured provider replaces) */
+    protected function loadEndpointTargetsOpenRouterChatCompletions(): bool
+    {
+        if (!isset($this->argusSettings)) {
+            return false;
+        }
+        $loadEndpoint = $this->argusSettings->getLoadEndpoint();
+        return is_string($loadEndpoint)
+            && stripos($loadEndpoint, 'openrouter.ai') !== false
+            && str_ends_with(strtolower(rtrim($loadEndpoint, '/')), ModelCallProvider::CHAT_COMPLETIONS_PATH);
     }
 
     /**
@@ -1989,6 +2112,13 @@ trait ArgusAILanguageModelTrait
      */
     protected function resolveEgressModelId(AIModel $aiModel): string
     {
+        if ($this->loadEndpointTargetsModelCallProvider()) {
+            $modelCallProviderModelId = $aiModel->getModelCallProviderModelId();
+            if ($modelCallProviderModelId === '') {
+                throw new InternalErrorException("No modelCallProviderModelId or externalId configured for model '{$aiModel->name}'");
+            }
+            return $modelCallProviderModelId;
+        }
         if ($this->loadEndpointTargetsLiteLLM() || $this->loadEndpointTargetsOpenRouter()) {
             $openRouterModelId = (string)($aiModel->openRouterExternalId ?? $aiModel->externalId);
             if ($openRouterModelId === '') {
@@ -2080,6 +2210,10 @@ trait ArgusAILanguageModelTrait
     {
         $aiModel ??= $this->getAIModel();
         if (!$aiModel || $aiModel->vendor !== AIModel::VENDOR_OPENAI) {
+            return false;
+        }
+        // a configured provider is called over Chat Completions only
+        if ($this->loadEndpointTargetsModelCallProvider()) {
             return false;
         }
 

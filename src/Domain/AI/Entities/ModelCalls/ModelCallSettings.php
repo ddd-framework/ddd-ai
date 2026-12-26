@@ -23,7 +23,10 @@ use DDD\Infrastructure\Libs\Config;
  *  - `openRouterPassthroughApiKeyEnvName` — the env var whose key is sent as body `api_key` to a gateway passthrough
  *    endpoint (an OpenRouter-bound endpoint that is not openrouter.ai itself); '' = send none;
  *  - `mandatedRefusalPrefix` — the fixed refusal sentence the application's system prompts mandate; an answer starting
- *    with it is logged as a refusal ('' = detection off).
+ *    with it is logged as a refusal ('' = detection off);
+ *  - `providers` — alternatives to OpenRouter that follow the same standard (OpenAI-compatible Chat Completions), by
+ *    name: `['<name>' => ['baseUrl' => …, 'apiKeyEnvName' => …, 'reasoningFormat' => …]]` ({@see ModelCallProvider});
+ *    a catalog model names one with `modelCallProvider`. None by default: every call goes where its endpoint says.
  */
 class ModelCallSettings extends ValueObject
 {
@@ -50,6 +53,15 @@ class ModelCallSettings extends ValueObject
 
     /** @var string The mandated refusal sentence ('' = detection off) */
     public string $mandatedRefusalPrefix = '';
+
+    /** @var ModelCallProviders The configured alternatives to OpenRouter, by name (none by default) */
+    public ModelCallProviders $providers;
+
+    public function __construct()
+    {
+        parent::__construct();
+        $this->providers = new ModelCallProviders();
+    }
 
     /**
      * The settings of this process: the application's `AI/modelCalls.php` over the defaults of this class.
@@ -85,6 +97,15 @@ class ModelCallSettings extends ValueObject
                 $modelCallSettings->$settingName = $configuredSettings[$settingName];
             }
         }
+        if (isset($configuredSettings['providers']) && is_array($configuredSettings['providers'])) {
+            foreach ($configuredSettings['providers'] as $providerName => $providerConfig) {
+                if (!is_string($providerName) || trim($providerName) === '') {
+                    continue;
+                }
+                $modelCallProvider = ModelCallProvider::fromConfig($providerName, $providerConfig);
+                $modelCallSettings->providers->add($modelCallProvider);
+            }
+        }
         return $modelCallSettings;
     }
 
@@ -110,6 +131,12 @@ class ModelCallSettings extends ValueObject
     public function getOpenRouterPassthroughApiKeyEnvName(): ?string
     {
         return $this->openRouterPassthroughApiKeyEnvName !== '' ? $this->openRouterPassthroughApiKeyEnvName : null;
+    }
+
+    /** The configured provider of a name, or null when `AI.modelCalls.providers` names none. */
+    public function findModelCallProvider(string $providerName): ?ModelCallProvider
+    {
+        return $this->providers->findByName($providerName);
     }
 
     /** The mandated refusal sentence, or null when refusal detection is off. */

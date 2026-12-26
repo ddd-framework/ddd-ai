@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Support configurable alternatives to OpenRouter that follow the same standard.** A host names providers that
+  serve the OpenAI-compatible Chat Completions API in `AI/modelCalls.php` (`providers` => name => `baseUrl`,
+  `apiKeyEnvName`, `reasoningFormat`: `reasoning` | `reasoning_effort` | `none`), and a catalog row names its provider
+  (`modelCallProvider`) and its id there (`modelCallProviderModelId`, default `externalId`). A call of such a model whose
+  endpoint is the direct OpenRouter Chat Completions API goes to `<baseUrl>/chat/completions` with `Authorization:
+  Bearer` and the provider's model id; no field only OpenRouter knows is sent (`provider` block, OpenRouter id), every
+  vendor gets the Chat Completions body. The cost is the provider's `usage.cost`, else the catalog price. A model
+  naming an unknown provider, an incomplete entry or a missing key stops the call with an `InternalErrorException` that
+  names the setting or env var. New: `ModelCallProvider`, `ModelCallProviders`, `ModelCallSettings::$providers`,
+  `AIModel::$modelCallProvider` / `$modelCallProviderModelId`, the trait's `findModelCallProviderOfAIModel()` and
+  `getModelCallProviderOfLoad()`. Without `providers` every request is byte-identical to before. Requires
+  `mgamadeus/ddd-argus` ^2.1.0 (the hook that sets the endpoint before the load reads it). No host step.
+
 ## 4.8.0 (2026-12-24)
 
 ### Added

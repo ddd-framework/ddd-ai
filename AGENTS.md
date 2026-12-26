@@ -88,6 +88,8 @@ Plug LLM capabilities into any Argus entity. The trait handles:
   allow everything, record nothing; an application overrides them with a same-name subclass in `App\Domain\AI\Services`)
 - Responses API mode, reasoning effort, provider routing, fast-mode service tier, tool calls, 503 fallback model
 - Egress authentication from `ModelCallSettings` (optional application config `AI/modelCalls.php`)
+- Alternatives to OpenRouter: configured OpenAI-compatible providers (`AI.modelCalls.providers`, catalog
+  `modelCallProvider` / `modelCallProviderModelId`), routed in `prepareLoadEndpointInternal()`
 
 **Three abstract methods to implement:** `getUserContent()`, `getAIPromptWithParametersApplied()`, `applyLoadResult(string)`
 

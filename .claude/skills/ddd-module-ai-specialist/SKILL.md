@@ -1,6 +1,6 @@
 ---
 name: ddd-module-ai-specialist
-description: "AI models, prompts, costs, Argus AI of ddd-ai: the catalog (config/app/AI/models.php: openRouterExternalId, prices, speed, benchmarks, agentEligible/agentTier, supportsFastMode), AIModelsService lookup, scope selection, AIPrompt templates, project overrides, cost estimates, gate and usage-recorder services, request shapes (Responses API, reasoning effort, also per host setting, provider routing, fast tier, 503 fallback, egress), image generation (AIImageGenerationService), embeddings, passage rerank (AIPassageRerankService), picture captions by the host vision model (AIImageCaptionService, AI.vision.defaultModel), batch endpoints, decision models, usage envelopes, compaction threshold, tier-picks CLI. Use when adding LLM, image or embedding features, generating/editing images, enforcing an AI budget, recording AI costs, grouping AI calls of a job, reranking search hits, captioning pictures or choosing a vision model, adding or repricing a model, picking a model per scope, managing prompts, estimating costs."
+description: "AI models, prompts, costs, Argus AI of ddd-ai: the catalog (config/app/AI/models.php: openRouterExternalId, prices, speed, benchmarks, agentTier, supportsFastMode), AIModelsService lookup, scope selection, AIPrompt templates, cost estimates, gate and usage-recorder services, request shapes (Responses API, reasoning effort, provider routing, fast tier, 503 fallback, egress), alternatives to OpenRouter (AI.modelCalls.providers, catalog modelCallProvider), image generation (AIImageGenerationService), embeddings, passage rerank (AIPassageRerankService), picture captions (AIImageCaptionService, AI.vision.defaultModel), batch endpoints, decision models, usage envelopes, compaction threshold, tier-picks CLI. Use when adding LLM, image or embedding features, calling a model over another OpenAI-compatible provider than OpenRouter, enforcing an AI budget, recording AI costs, grouping AI calls of a job, reranking search hits, captioning pictures, adding or repricing a model, picking a model per scope, managing prompts."
 metadata:
   author: mgamadeus
   version: "4.7.1"
@@ -434,6 +434,56 @@ answer, `isOpenAIResponsesAnswer()`; null falls through to the Chat and Gemini r
   `ModelCallSettings::DEFAULT_OPENROUTER_API_KEY_ENV_NAME`), `openRouterPassthroughApiKeyEnvName` (body `api_key`
   towards a gateway passthrough), `mandatedRefusalPrefix`.
 - `DEFAULT_ARGUS_TIMEOUT` = 300 s; failed loads are not cached; `getArgusCallKind()` = usage scope.
+
+### Alternatives to OpenRouter (configured providers)
+
+A host serves a model over another provider that follows the same standard (the OpenAI-compatible Chat Completions
+API) by naming the provider in `AI/modelCalls.php` and the provider on the model's catalog row:
+
+```php
+// config/app/AI/modelCalls.php of the application
+return [
+    'providers' => [
+        'example' => [
+            'baseUrl' => 'https://llm.example.com/v1',          // the provider's OpenAI-compatible API
+            'apiKeyEnvName' => 'AI_MODEL_CALLS_EXAMPLE_API_KEY', // the env var holding its key (a secret: env only)
+            'reasoningFormat' => 'reasoning',                    // 'reasoning' | 'reasoning_effort' | 'none'
+        ],
+    ],
+];
+
+// config/app/AI/models.php of the application: the model's row (a new row or the host's copy of a catalog row)
+'modelCallProvider' => 'example',
+'modelCallProviderModelId' => 'vendor/model-name',   // the id at the provider; absent = externalId
+```
+
+- **What changes for such a model:** a load whose endpoint is the direct OpenRouter Chat Completions API
+  (`POST:https://openrouter.ai/api/v1/chat/completions`) goes to `<baseUrl>/chat/completions` instead; the trait sets
+  it in `prepareLoadEndpointInternal()`, the hook ddd-argus calls right before it reads the endpoint. The body is the
+  plain Chat Completions body (messages, tools, `tool_choice`, `parallel_tool_calls`, `response_format`) with the
+  provider's model id; nothing only OpenRouter knows is sent (no `provider` block, no OpenRouter id, no Gemini-native
+  or Responses body, every vendor gets Chat Completions). Auth: `Authorization: Bearer` with the key of `apiKeyEnvName`.
+- **Reasoning effort** in the provider's `reasoningFormat` (`ModelCallProvider::REASONING_FORMATS`): `reasoning`
+  (`{"reasoning": {"effort": …}}`, default), `reasoning_effort` (`{"reasoning_effort": …}`), `none` (not sent).
+- **Cost:** the provider's `usage.cost` (USD) when the answer carries it, else the catalog price of the row
+  (`extractProviderReportedUsageCost()`). Gates, budget, envelopes and the usage log work as for any call.
+- **Errors (InternalErrorException, the call is not sent):** a model naming a provider `AI.modelCalls.providers` lacks
+  (the message lists the configured names), an incomplete entry (`ModelCallProvider::findConfigurationProblem()`: base
+  URL not http(s), no `apiKeyEnvName`, an unknown `reasoningFormat`), a key missing from the environment (the message
+  names the env var).
+- **Not changed:** other endpoints (the OpenRouter Responses or Messages API, a LiteLLM proxy, a gateway, the batch
+  endpoints) stay where they are; a model without `modelCallProvider` and a host without `providers` send the same
+  bytes as before.
+- **Code:** `ModelCallSettings::$providers` (`ModelCallProviders`, `findByName()`, `getProviderNames()`),
+  `ModelCallSettings::findModelCallProvider()`, `ModelCallProvider` (`fromConfig()`, `getChatCompletionsUrl()`,
+  `getChatCompletionsLoadEndpoint()`, `buildReasoningEffortBodyFields()`, `ModelCallProvider::CHAT_COMPLETIONS_PATH`,
+  `ModelCallProvider::REASONING_FORMAT_REASONING_OBJECT`, `ModelCallProvider::REASONING_FORMAT_REASONING_EFFORT`,
+  `ModelCallProvider::REASONING_FORMAT_NONE`), `AIModel::$modelCallProvider`, `AIModel::$modelCallProviderModelId`,
+  `AIModel::isServedByModelCallProvider()`, `AIModel::getModelCallProviderModelId()`; on the trait
+  `findModelCallProviderOfAIModel()` (the provider of a model, throws for an unknown one) and
+  `getModelCallProviderOfLoad()` (the provider the current load goes to). An agent that speaks another wire API than
+  Chat Completions asks `findModelCallProviderOfAIModel()` and falls back to Chat Completions for such a model.
+
 - A failed answer never throws: after the load, `getLastLoadFailureReason()` names why (`http 400 from the upstream
   call: …`, a transport rejection, `an answer without text`) and `getArgusSettings()->isLoadedSuccessfully` is false.
   Treat that as a failure in the caller — never as an empty success.
